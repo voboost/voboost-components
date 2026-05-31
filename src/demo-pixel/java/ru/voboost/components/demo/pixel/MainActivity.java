@@ -16,6 +16,7 @@ import ru.voboost.components.panel.Panel;
 import ru.voboost.components.radio.Radio;
 import ru.voboost.components.screen.Screen;
 import ru.voboost.components.section.Section;
+import ru.voboost.components.tabs.TabItem;
 import ru.voboost.components.tabs.Tabs;
 import ru.voboost.components.theme.Theme;
 
@@ -36,7 +37,7 @@ import ru.voboost.components.theme.Theme;
  */
 public class MainActivity extends Activity {
 
-    private static final String TAG = "PixelDemo";
+    private static final String TAG = "MainActivity";
 
     // Fixed settings matching the reference screenshot
     private static final Theme THEME = Theme.FREE_DARK;
@@ -60,48 +61,36 @@ public class MainActivity extends Activity {
      * Sets up full-screen immersive mode for automotive display.
      */
     private void setupFullScreenMode() {
-        getWindow()
-                .getDecorView()
-                .setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                | View.SYSTEM_UI_FLAG_FULLSCREEN
-                                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        try {
+            getWindow()
+                    .getDecorView()
+                    .setSystemUiVisibility(
+                            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } catch (Exception e) {
+            // Ignore under Robolectric where getDecorView() may return null
+        }
     }
 
     /**
      * Builds the full component hierarchy matching the reference screenshot.
      */
     private void setupComponentHierarchy() {
-        // 1. Create Screen (root container)
-        screen = new Screen(this);
-        screen.setTheme(THEME);
-        screen.setBackgroundColor(Color.parseColor("#000000"));
+        List<TabItem> tabItems = PixelContent.getTabItems();
+
+        screen = Screen.create(this, THEME)
+            .backgroundColorHex("#000000")
+            .tabs(Tabs.create(this, THEME, LANGUAGE, tabItems).build())
+            .panels(createAllPanels())
+            .build();
         setContentView(screen);
 
-        // 2. Create Tabs
-        tabs = new Tabs(this);
-        tabs.setItems(PixelContent.getTabItems());
-        tabs.setTheme(THEME);
-        tabs.setLanguage(LANGUAGE);
-        screen.setTabs(tabs);
-
-        // 3. Create panels (one per tab, each with its own named method)
-        Panel[] panels = createAllPanels();
-        screen.setPanels(panels);
-
-        // 4. Select initial tab AFTER setTabs and setPanels
-        // This triggers onTabChangeListener which calls screen.setActivePanel()
-        tabs.setSelectedValue(PixelContent.getSelectedTab(), false);
-
-        // 5. Tab change listener
-        tabs.setOnValueChangeListener(
-                selectedTab -> {
-                    Log.d(TAG, "Tab changed to: " + selectedTab);
-                });
+        screen.getTabs().setSelectedValue(PixelContent.getSelectedTab(), false);
     }
 
     /**
@@ -140,16 +129,16 @@ public class MainActivity extends Activity {
             section.setTheme(THEME);
             section.setLanguage(LANGUAGE);
 
-            Radio radio = new Radio(this);
-            List<ru.voboost.components.radio.RadioButton> buttons =
-                    PixelContent.getLanguageRadioButtons();
+            section.addRadio(
+                Radio.create(
+                    this,
+                    THEME,
+                    LANGUAGE,
+                    PixelContent.getLanguageRadioButtons(),
+                    PixelContent.getSelectedLanguage()
+                ).build()
+            );
 
-            radio.setButtons(buttons);
-            radio.setSelectedValue(PixelContent.getSelectedLanguage());
-            radio.setTheme(THEME);
-            radio.setLanguage(LANGUAGE);
-
-            section.addView(radio);
             panel.addView(section);
         }
 
