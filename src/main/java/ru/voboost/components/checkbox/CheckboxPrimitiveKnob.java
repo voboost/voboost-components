@@ -192,4 +192,3 @@ class CheckboxPrimitiveKnob {
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
     }
 }
-

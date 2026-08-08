@@ -1,9 +1,12 @@
 # Checkbox Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | **Checkbox** | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Checkbox.ru.md)
+
 ## Architecture
 
-- **[Checkbox.java](Checkbox.java)** — Java Custom View: canvas rendering, animations, touch, state
-- **[Checkbox.kt](Checkbox.kt)** — Kotlin Compose wrapper: lightweight AndroidView integration
+- **[Checkbox.java](Checkbox.java)** — Java container (LinearLayout): layout, state; delegates canvas rendering, animations, and touch to package-private [CheckboxPrimitive.java](CheckboxPrimitive.java)
+- **[Checkbox.compose.kt](Checkbox.compose.kt)** — Kotlin Compose wrapper: lightweight AndroidView integration
 
 ## Usage
 
@@ -31,6 +34,21 @@ Checkbox(
 )
 ```
 
+### Kotlin (recommended — DSL)
+
+The receiver-lambda extensions defined in `Section.kt` wrap the Java Builder so Kotlin callers
+never write `.create()`/`.build()`. The lambda runs against `Checkbox.Builder`, so optional
+properties are set as Builder method calls (`label(map)`, `margin(l, t, r, b)`,
+`onCheckedChange { }`).
+
+```kotlin
+section.addCheckbox(Theme.FREE_DARK, Language.EN, true) {
+    label(labelMap)
+    margin(0, 10, 0, 10)
+    onCheckedChange { /* Handle change */ }
+}
+```
+
 ## API
 
 ### Java Custom View
@@ -46,12 +64,37 @@ boolean isChecked()
 void setEnabled(boolean enabled)
 boolean isEnabled()
 
+void setLabel(Map<String, String> label)         // localized label text
+void setDescription(Map<String, String> desc)    // localized description below
+void setLabelBold(boolean bold)                   // title-checkbox bold label
+
+void setMargin(int left, int top, int right, int bottom)  // managed by parent Section
+int getMarginLeft() / getMarginTop() / getMarginRight() / getMarginBottom()
+boolean isMarginSet()
+
 void setOnCheckedChangeListener(OnCheckedChangeListener listener)
 
 interface OnCheckedChangeListener {
     void onCheckedChange(boolean isChecked);
 }
 ```
+
+### Builder API
+
+`Checkbox.create(...)` returns a `Builder` for fluent construction. This is the Java entry
+point; in Kotlin prefer the DSL extension shown in
+[Kotlin (recommended — DSL)](#kotlin-recommended--dsl), which wraps this Builder.
+
+```java
+Checkbox.create(context, theme, language, checked)
+    .label(Map<String, String>)            // optional localized label
+    .description(Map<String, String>)      // optional localized description
+    .margin(left, top, right, bottom)      // or marginTop/Bottom/Left/Right
+    .onCheckedChange(listener)             // optional checked-change callback
+    .build();
+```
+
+Required factory args: `context`, `theme`, `language`, `checked` (boolean). All chained methods are optional.
 
 ### Compose Wrapper
 
@@ -62,16 +105,34 @@ fun Checkbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
-    onViewCreated: ((Checkbox) -> Unit)? = null
+    label: Map<String, String>? = null,
+    labelBold: Boolean = false,
+    description: Map<String, String>? = null,
+    language: Language? = null,
+    onViewCreated: ((Checkbox) -> Unit)? = null,
 )
 ```
 
+Nullable props are controlled values: a non-null value applies it and a later `null` clears or
+resets the corresponding native state on the same `Checkbox` instance. `label`/`description = null`
+hide those text views; `language = null` calls `resetLanguage()` (localized text falls back to
+"en"). `labelBold` is applied unconditionally (`false` is the default) and switches the label to the
+bold title-checkbox style. `onViewCreated` is an at-most-once creation hook — it is never replayed
+on recomposition.
+
 ## Rendering
 
-3-layer canvas rendering:
-1. **Track background** — rounded rect, OFF color
-2. **Gradient mask** — rounded rect, color interpolated via ArgbEvaluator
-3. **Knob** — white circle, X position animated with OvershootInterpolator
+## Input
+
+The whole checkbox row is a native hit target and delegates through `performClick()` to toggle
+exactly once. A cancelled gesture, a disabled checkbox, or an `UP` without a tracked `DOWN` does
+not change the value or invoke the listener. An `UP` outside the row clears the gesture without a
+toggle; a programmatic `performClick()` also clears a tracked row gesture.
+
+`CheckboxPrimitive.onDraw` paints 3 layers (bitmap-based, not vector):
+1. **Track background** — bitmap from `CheckboxPrimitiveBackground.getBackground(isDark)`, centered on the 83x42 track, drawn with `disabledAlpha` when disabled (OFF color baked into the asset)
+2. **Mask** — solid rounded rect filled with `trackOnEnd` color; alpha is modulated by animation progress (`animationProgress`, clamped 0..1), only drawn when progress > 0. Drawn inside a 82x40 inset rect (1px inset), corner radius = `MASK_HEIGHT_PX / 2`
+3. **Knob** — bitmap from `CheckboxPrimitiveKnob.getBitmap(isDark)`, centered on a computed anchor whose X interpolates from `KNOB_PADDING_PX` to `width - padding - diameter - 1` by `animationProgress`; X is driven by an `OvershootInterpolator` (tension 1.0). Knob alpha multiplied by `disabledAlpha` (and `testMaskAlpha` when frozen for tests)
 
 ## Dimensions
 
@@ -80,8 +141,9 @@ fun Checkbox(
 | Width | 83px (TRACK_WIDTH_PX) |
 | Height | 42px (TRACK_HEIGHT_PX) |
 | Corner radius | 21px |
-| Knob size | 34px |
+| Knob size | 34px (light) / 40px (dark) |
 | Knob padding | 5px |
+| Mask height | 40px (MASK_HEIGHT_PX) |
 | Animation duration | 400ms |
 
 ## File Structure
@@ -89,9 +151,13 @@ fun Checkbox(
 ```
 checkbox/
 ├── Checkbox.java            # Core implementation
-├── Checkbox.kt              # Compose wrapper
+├── CheckboxPrimitive.java       # Canvas/touch rendering (package-private)
+├── CheckboxPrimitiveBackground.java # Track background bitmap (package-private)
+├── CheckboxPrimitiveKnob.java   # Knob bitmap (package-private)
+├── Checkbox.compose.kt              # Compose wrapper
 ├── CheckboxTheme.java       # Colors, dimensions, schemes
-├── Checkbox.md              # This doc
+├── Checkbox.md              # This doc (English)
+├── Checkbox.ru.md           # Russian translation
 ├── Checkbox.test/
 │   ├── CheckboxTestUnit.java
 │   └── CheckboxTestVisual.java

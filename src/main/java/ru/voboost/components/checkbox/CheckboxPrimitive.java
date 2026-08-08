@@ -22,6 +22,7 @@ class CheckboxPrimitive extends View implements IThemable {
     private Theme currentTheme = null;
     private boolean checked = false;
     private boolean isEnabled = true;
+    private boolean touchTracked = false;
     private OnCheckedChangeListener onCheckedChangeListener;
 
     // Theme colors
@@ -134,6 +135,9 @@ class CheckboxPrimitive extends View implements IThemable {
         if (this.isEnabled != enabled) {
             this.isEnabled = enabled;
             super.setEnabled(enabled);
+            if (!enabled) {
+                touchTracked = false;
+            }
             invalidate();
         }
     }
@@ -192,8 +196,7 @@ class CheckboxPrimitive extends View implements IThemable {
         float disabledAlpha = (!isEnabled) ? colors.disabledAlpha : 1f;
 
         // 1. Draw track (Bitmap-based background from original)
-        boolean isDark = currentTheme != null &&
-                (currentTheme == Theme.FREE_DARK || currentTheme == Theme.DREAMER_DARK);
+        boolean isDark = currentTheme.isDark();
         android.graphics.Bitmap bgBitmap = CheckboxPrimitiveBackground.getBackground(isDark);
 
         if (bgBitmap != null) {
@@ -262,19 +265,40 @@ class CheckboxPrimitive extends View implements IThemable {
         }
 
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            touchTracked = true;
             return true;
         }
 
         if (event.getAction() == MotionEvent.ACTION_UP) {
+            if (!touchTracked) {
+                return true;
+            }
+            touchTracked = false;
             float x = event.getX();
             float y = event.getY();
             if (x >= 0 && x <= getWidth() && y >= 0 && y <= getHeight()) {
-                toggle();
+                performClick();
             }
             return true;
         }
 
+        if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+            touchTracked = false;
+            return true;
+        }
+
         return super.onTouchEvent(event);
+    }
+
+    @Override
+    public boolean performClick() {
+        touchTracked = false;
+        super.performClick();
+        if (!isEnabled) {
+            return false;
+        }
+        toggle();
+        return true;
     }
 
     private void toggle() {

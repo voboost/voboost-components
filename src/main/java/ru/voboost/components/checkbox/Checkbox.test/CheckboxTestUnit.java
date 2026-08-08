@@ -6,6 +6,8 @@ import android.content.Context;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.Collections;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -94,8 +96,8 @@ public class CheckboxTestUnit {
         // Simulate touch toggle
         MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 50f, 25f, 0);
         MotionEvent up = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 50f, 25f, 0);
-        checkbox.onTouchEvent(down);
-        checkbox.onTouchEvent(up);
+        checkbox.dispatchTouchEvent(down);
+        checkbox.dispatchTouchEvent(up);
 
         assertTrue("Should be checked after toggle", callbackValue[0]);
         assertEquals("Callback count should be 1", 1, callbackCount[0]);
@@ -111,9 +113,15 @@ public class CheckboxTestUnit {
         checkbox.setOnCheckedChangeListener(isChecked -> callbackCount[0]++);
 
         MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 50f, 25f, 0);
-        boolean handled = checkbox.onTouchEvent(down);
+        checkbox.measure(
+                View.MeasureSpec.makeMeasureSpec(85, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
+        checkbox.layout(0, 0, 85, 48);
+        boolean handled = checkbox.dispatchTouchEvent(down);
 
         assertFalse("Disabled should not handle touch", handled);
+        assertFalse("Disabled performClick should not toggle", checkbox.performClick());
+        assertFalse(checkbox.isChecked());
         assertEquals(0, callbackCount[0]);
         down.recycle();
     }
@@ -173,6 +181,72 @@ public class CheckboxTestUnit {
                 .build();
         assertTrue("Builder with marginBottom must set marginSet", cb.isMarginSet());
         assertEquals(44, cb.getMarginBottom());
+    }
+
+    @Test
+    public void testFullRowCancelAndNextGestureHaveDeterministicToggleState() {
+        final int[] callbacks = {0};
+        checkbox.setLanguage(ru.voboost.components.i18n.Language.EN);
+        checkbox.setLabel(Collections.singletonMap("en", "A wide checkbox label"));
+        checkbox.setOnCheckedChangeListener(checked -> callbacks[0]++);
+        checkbox.measure(View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        checkbox.layout(0, 0, 500, 100);
+        View textContainer = checkbox.getChildAt(1);
+        float x = textContainer.getLeft() + textContainer.getWidth() / 2f;
+        float y = textContainer.getTop() + textContainer.getHeight() / 2f;
+
+        dispatch(checkbox, MotionEvent.ACTION_DOWN, x, y);
+        dispatch(checkbox, MotionEvent.ACTION_CANCEL, x, y);
+        dispatch(checkbox, MotionEvent.ACTION_UP, x, y);
+        assertFalse(checkbox.isChecked());
+        assertEquals(0, callbacks[0]);
+
+        dispatch(checkbox, MotionEvent.ACTION_DOWN, x, y);
+        dispatch(checkbox, MotionEvent.ACTION_UP, x, y);
+        assertTrue(checkbox.isChecked());
+        assertEquals(1, callbacks[0]);
+    }
+
+    @Test
+    public void testDisableMidGesturePreventsToggle() {
+        checkbox.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
+        checkbox.layout(0, 0, 100, 48);
+        dispatch(checkbox, MotionEvent.ACTION_DOWN, 50f, 24f);
+        checkbox.setEnabled(false);
+        dispatch(checkbox, MotionEvent.ACTION_UP, 50f, 24f);
+        assertFalse(checkbox.isChecked());
+    }
+
+    @Test
+    public void testOutsideAndProgrammaticClickClearTrackedRowGesture() {
+        final int[] callbacks = {0};
+        checkbox.setOnCheckedChangeListener(checked -> callbacks[0]++);
+        checkbox.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
+        checkbox.layout(0, 0, 100, 48);
+
+        dispatch(checkbox, MotionEvent.ACTION_DOWN, 50f, 24f);
+        dispatch(checkbox, MotionEvent.ACTION_UP, 120f, 24f);
+        assertFalse(checkbox.isChecked());
+
+        dispatch(checkbox, MotionEvent.ACTION_DOWN, 50f, 24f);
+        assertTrue(checkbox.performClick());
+        dispatch(checkbox, MotionEvent.ACTION_UP, 50f, 24f);
+        assertTrue(checkbox.isChecked());
+        assertEquals(1, callbacks[0]);
+
+        dispatch(checkbox, MotionEvent.ACTION_DOWN, 50f, 24f);
+        dispatch(checkbox, MotionEvent.ACTION_UP, 50f, 24f);
+        assertFalse(checkbox.isChecked());
+        assertEquals(2, callbacks[0]);
+    }
+
+    private static void dispatch(View view, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
     }
 
 }

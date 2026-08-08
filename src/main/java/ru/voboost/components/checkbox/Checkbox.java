@@ -56,6 +56,7 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
     private int marginRight = 0;
     private int marginBottom = 0;
     private boolean marginSet = false;
+    private boolean rowTouchTracked = false;
 
     public int getMarginLeft() { return marginLeft; }
     public int getMarginTop() { return marginTop; }
@@ -148,12 +149,12 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
     @Override
     public boolean performClick() {
-        boolean handled = super.performClick();
-        if (!handled) {
-            primitive.setCheckedAnimated(!primitive.isChecked());
-            return true;
+        rowTouchTracked = false;
+        if (!isEnabled()) {
+            return false;
         }
-        return handled;
+        super.performClick();
+        return primitive.performClick();
     }
 
     // --- Public API ---
@@ -183,9 +184,8 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
             // Increase text size by 2px for title-checkbox
             labelView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                 CheckboxTextDimensions.LABEL_TEXT_SIZE_PX + 2);
-            // Move text down by 2px and left by 1px
+            // Move text down by 2px
             labelView.setTranslationY(2f);
-            labelView.setTranslationX(0f);
         } else {
             labelView.setTypeface(Font.getRegular(getContext()));
             labelView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
@@ -234,6 +234,9 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         primitive.setEnabled(enabled);
+        if (!enabled) {
+            rowTouchTracked = false;
+        }
     }
 
     @Override
@@ -243,8 +246,39 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        // Delegate to primitive
-        return primitive.onTouchEvent(event);
+        if (!isEnabled()) {
+            return false;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                rowTouchTracked = true;
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (!rowTouchTracked) {
+                    return true;
+                }
+                rowTouchTracked = false;
+                float x = event.getX();
+                float y = event.getY();
+                if (x >= 0 && x <= getWidth() && y >= 0 && y <= getHeight()) {
+                    return performClick();
+                }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                rowTouchTracked = false;
+                return true;
+            default:
+                return rowTouchTracked;
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (!isEnabled()) {
+            rowTouchTracked = false;
+            return false;
+        }
+        return onTouchEvent(event);
     }
 
     /** Sets the alpha of the toggle switch only. */
@@ -275,6 +309,23 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
             throw new IllegalArgumentException("Language cannot be null");
         this.currentLanguage = language;
         updateTexts();
+        // Re-select the bold typeface after the text changes: the bold font is
+        // chosen by content (ASCII vs Unicode) via Font.getBold(ctx, text), so a
+        // language switch can cross the ASCII/Unicode boundary (e.g. en -> ru).
+        // Without this the label keeps the ASCII bold font, which has no real
+        // Cyrillic glyphs and renders as widely-spaced tofu ("С т а т у с").
+        updateLabelTypeface();
+    }
+
+    /**
+     * Clears the active language so localized text falls back to the default ("en") code.
+     * Idempotent and safe to call on the main thread. This is the null-reset counterpart of
+     * {@link #setLanguage(Language)}, which rejects null to protect Java callers.
+     */
+    public void resetLanguage() {
+        this.currentLanguage = null;
+        updateTexts();
+        updateLabelTypeface();
     }
 
     @Override
@@ -303,30 +354,14 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
         String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
 
         if (labelData != null && !labelData.isEmpty()) {
-            String labelText = labelData.get(langCode);
-            if (labelText == null) {
-                // Fallback to English, then first available
-                labelText = labelData.get("en");
-                if (labelText == null && !labelData.isEmpty()) {
-                    labelText = labelData.values().iterator().next();
-                }
-            }
-            labelView.setText(labelText != null ? labelText : "");
+            labelView.setText(labelData.getOrDefault(langCode, labelData.values().iterator().next()));
             labelView.setVisibility(VISIBLE);
         } else {
             labelView.setVisibility(GONE);
         }
 
         if (descData != null && !descData.isEmpty()) {
-            String descText = descData.get(langCode);
-            if (descText == null) {
-                // Fallback to English, then first available
-                descText = descData.get("en");
-                if (descText == null && !descData.isEmpty()) {
-                    descText = descData.values().iterator().next();
-                }
-            }
-            descView.setText(descText != null ? descText : "");
+            descView.setText(descData.getOrDefault(langCode, descData.values().iterator().next()));
             descView.setVisibility(VISIBLE);
             // No padding - padding is managed by parent Section
         } else {
@@ -446,4 +481,3 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
         }
     }
 }
-
