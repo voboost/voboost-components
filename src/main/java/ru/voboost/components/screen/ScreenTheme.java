@@ -130,8 +130,12 @@ public final class ScreenTheme {
 
     private static int getBackgroundColor(Theme theme) {
         switch (theme) {
+            case FREE_LIGHT:
+                return FREE_LIGHT_BACKGROUND;
             case FREE_DARK:
                 return FREE_DARK_BACKGROUND;
+            case DREAMER_LIGHT:
+                return DREAMER_LIGHT_BACKGROUND;
             case DREAMER_DARK:
                 return DREAMER_DARK_BACKGROUND;
             default:
@@ -160,4 +164,3 @@ public final class ScreenTheme {
         }
     }
 }
-

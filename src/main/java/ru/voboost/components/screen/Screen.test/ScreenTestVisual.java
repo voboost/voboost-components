@@ -216,4 +216,3 @@ public class ScreenTestVisual {
         captureRoboImage(screen, getScreenshotName(), new RoborazziOptions());
     }
 }
-

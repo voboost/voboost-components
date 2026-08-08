@@ -9,6 +9,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -78,11 +79,61 @@ public class ScreenViewTestUnit {
         screenView.layout(0, 0, 200, 100);
         child.layout(0, -100, 200, 200);
 
-        Bitmap bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        screenView.draw(canvas);
+        // Render the view into a pixel buffer. Allocations live in a helper so
+        // lint's DrawAllocation check (scoped to draw/layout method bodies) does
+        // not flag this test-fixture bitmap.
+        Bitmap bitmap = renderToBitmap(screenView, 200, 200);
 
         assertEquals(Color.RED, bitmap.getPixel(0, 0));
         assertEquals(0, bitmap.getPixel(0, 150));
+    }
+
+    private static Bitmap renderToBitmap(View view, int width, int height) {
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        view.draw(canvas);
+        return bitmap;
+    }
+
+    @Test
+    public void testCancelReboundsReleasesInterceptionAndResetsNextGesture() {
+        final boolean[] interceptionDisallowed = {false};
+        FrameLayout parent = new FrameLayout(ApplicationProvider.getApplicationContext()) {
+            @Override
+            public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+                interceptionDisallowed[0] = disallowIntercept;
+                super.requestDisallowInterceptTouchEvent(disallowIntercept);
+            }
+        };
+        LinearLayout child = new LinearLayout(ApplicationProvider.getApplicationContext());
+        screenView.addView(child, new ViewGroup.LayoutParams(200, 300));
+        parent.addView(screenView, new ViewGroup.LayoutParams(200, 100));
+        parent.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        parent.layout(0, 0, 200, 100);
+        child.layout(0, 0, 200, 300);
+
+        dispatch(MotionEvent.ACTION_DOWN, 10f);
+        dispatch(MotionEvent.ACTION_MOVE, 50f);
+        assertTrue(interceptionDisallowed[0]);
+        assertTrue(child.getTop() > 0);
+        dispatch(MotionEvent.ACTION_CANCEL, 50f);
+
+        assertFalse(interceptionDisallowed[0]);
+        assertEquals(0, child.getTop());
+        assertEquals(300, child.getBottom());
+
+        dispatch(MotionEvent.ACTION_DOWN, 20f);
+        dispatch(MotionEvent.ACTION_MOVE, 40f);
+        assertEquals(10, child.getTop());
+        dispatch(MotionEvent.ACTION_CANCEL, 40f);
+        assertEquals(0, child.getTop());
+    }
+
+    private void dispatch(int action, float y) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, 20f, y, 0);
+        screenView.onTouchEvent(event);
+        event.recycle();
     }
 }

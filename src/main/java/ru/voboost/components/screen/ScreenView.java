@@ -21,8 +21,8 @@ import android.widget.ScrollView;
  *   <li>On ACTION_MOVE while scrolled to top with downward drag, or scrolled
  *       to bottom with upward drag — the inner child view is translated by
  *       half the drag distance (damping factor of 2).</li>
- *   <li>On ACTION_UP — the inner view animates back to its original position
- *       via a 200ms TranslateAnimation.</li>
+ *   <li>On ACTION_UP or ACTION_CANCEL — the inner view animates back to its original
+ *       position via a 200ms TranslateAnimation and releases parent interception.</li>
  *   <li>System over-scroll glow is disabled via setOverScrollMode(NEVER).</li>
  * </ul>
  */
@@ -35,6 +35,7 @@ public class ScreenView extends ScrollView {
     private View mInnerView;
     private float mLastY;
     private Rect mRect;
+    private boolean gestureOwnsParentInterception;
     private final Object syncObj = new Object();
 
     public ScreenView(Context context) {
@@ -83,9 +84,16 @@ public class ScreenView extends ScrollView {
         captureInnerView();
     }
 
+    @Override public void removeView(View view) {
+        super.removeView(view);
+        captureInnerView();
+    }
+
     private void captureInnerView() {
         if (getChildCount() > 0) {
             mInnerView = getChildAt(0);
+        } else {
+            mInnerView = null;
         }
     }
 
@@ -115,14 +123,11 @@ public class ScreenView extends ScrollView {
             captureInnerView();
         }
         int actionMasked = motionEvent.getActionMasked();
-        if (actionMasked == MotionEvent.ACTION_UP) {
-            synchronized (syncObj) {
-                if (!mRect.isEmpty()) {
-                    rebound();
-                    mRect.setEmpty();
-                }
-            }
-            mLastY = 0.0f;
+        if (actionMasked == MotionEvent.ACTION_DOWN) {
+            mLastY = motionEvent.getY();
+        } else if (actionMasked == MotionEvent.ACTION_UP
+                || actionMasked == MotionEvent.ACTION_CANCEL) {
+            finishGesture();
         } else if (actionMasked == MotionEvent.ACTION_MOVE) {
             float y = motionEvent.getY();
             float f = mLastY;
@@ -137,6 +142,8 @@ public class ScreenView extends ScrollView {
                     if (mRect.isEmpty()) {
                         mRect.set(left, top, right, bottom);
                     }
+                    requestDisallowInterceptTouchEvent(true);
+                    gestureOwnsParentInterception = true;
                     mInnerView.layout(
                             left,
                             top - (i / DAMPING_NUM),
@@ -149,6 +156,20 @@ public class ScreenView extends ScrollView {
             mLastY = 0.0f;
         }
         return super.onTouchEvent(motionEvent);
+    }
+
+    private void finishGesture() {
+        synchronized (syncObj) {
+            if (!mRect.isEmpty()) {
+                rebound();
+                mRect.setEmpty();
+            }
+        }
+        mLastY = 0.0f;
+        if (gestureOwnsParentInterception) {
+            requestDisallowInterceptTouchEvent(false);
+            gestureOwnsParentInterception = false;
+        }
     }
 
     private void rebound() {

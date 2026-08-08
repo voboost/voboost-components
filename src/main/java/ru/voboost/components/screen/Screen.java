@@ -12,6 +12,10 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 
+import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -71,7 +75,26 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     private ScreenView tabsScrollView;
     private ScreenView[] panelWrappers;
     private Toast currentToast;
-    private Tabs.OnTabChangeListener previousTabChangeListener;
+    private long tabsGeneration;
+    private long panelsGeneration;
+    private final Tabs.OnTabChangeListener panelSelectionListener = ignored -> syncActivePanelToTabs();
+
+    // Reentrant structural-mutation serialization. A Tabs/Panels setter can be
+    // reentered from a child detach/attach/theme/language callback while the
+    // outer call is still mid-removeView. Executing the nested call inline
+    // corrupts Android's child array. Instead, a nested call records the latest
+    // request, bumps the generation (so the outer call detects it is stale),
+    // and returns without touching the hierarchy. The outer call drains the
+    // latest pending request after it safely returns.
+    // null Tabs/Panel[] is a real queued clear operation, so each domain uses a
+    // separate "has pending" boolean instead of relying on a null sentinel.
+    private boolean tabsMutationInProgress;
+    private boolean hasPendingTabsMutation;
+    private Tabs pendingTabs;
+
+    private boolean panelsMutationInProgress;
+    private boolean hasPendingPanelsMutation;
+    private Panel[] pendingPanelsSnapshot;
 
     private final Paint imagePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -139,8 +162,8 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
 
     /**
      * Returns the available content height in pixels.
-     * Fixed at {@link ScreenTheme#AVAILABLE_HEIGHT}; will account for screen
-     * lift state in future.
+     * Fixed at {@link ScreenTheme#AVAILABLE_HEIGHT} (720) regardless of screen
+     * lift state.
      */
     public int getAvailableHeight() {
         return ScreenTheme.AVAILABLE_HEIGHT;
@@ -311,23 +334,89 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
 
     /**
      * Sets the Tabs component for the screen.
+     * Screen observes tab changes without replacing the consumer listener owned by Tabs.
      *
      * @param tabs the Tabs component to add
+     * @throws IllegalArgumentException if tabs already belongs to another parent
      */
     public void setTabs(Tabs tabs) {
-        // Remove old listener if exists
-        if (this.tabs != null && previousTabChangeListener != null) {
-            this.tabs.setOnTabChangeListener(null);
+        validateTabsParent(tabs);
+        if (tabsMutationInProgress) {
+            pendingTabs = tabs;
+            hasPendingTabsMutation = true;
+            tabsGeneration++;
+            return;
         }
+        tabsMutationInProgress = true;
+        try {
+            applyTabsMutation(tabs);
+            while (hasPendingTabsMutation) {
+                Tabs next = pendingTabs;
+                pendingTabs = null;
+                hasPendingTabsMutation = false;
+                applyTabsMutation(next);
+            }
+        } finally {
+            tabsMutationInProgress = false;
+            pendingTabs = null;
+            hasPendingTabsMutation = false;
+        }
+    }
 
-        // Remove old tabs and scroll view if they exist
-        if (this.tabs != null) {
-            if (tabsScrollView != null) {
-                tabsScrollView.removeView(this.tabs);
-                removeView(tabsScrollView);
-                tabsScrollView = null;
-            } else {
-                removeView(this.tabs);
+    private void applyTabsMutation(Tabs tabs) {
+        if (this.tabs == tabs) {
+            if (tabs != null) {
+                long operationGeneration = tabsGeneration;
+                tabs.addOnTabChangeListener(panelSelectionListener);
+                if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                    return;
+                }
+                tabs.setTopPadding(offsetY);
+                if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                    return;
+                }
+                tabs.setAnimationsEnabled(animationsEnabled);
+                if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                    return;
+                }
+                int selectedIndex = tabs.getSelectedIndex();
+                if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                    return;
+                }
+                setActivePanel(selectedIndex);
+            }
+            return;
+        }
+        long operationGeneration = ++tabsGeneration;
+        Tabs previousTabs = this.tabs;
+        ScreenView previousWrapper = this.tabsScrollView;
+
+        if (previousTabs != null) {
+            previousTabs.removeOnTabChangeListener(panelSelectionListener);
+            if (tabsGeneration != operationGeneration || this.tabs != previousTabs) {
+                return;
+            }
+            if (previousWrapper != null) {
+                if (previousTabs.getParent() == previousWrapper) {
+                    previousWrapper.removeView(previousTabs);
+                    if (tabsGeneration != operationGeneration || this.tabs != previousTabs) {
+                        return;
+                    }
+                }
+                if (previousWrapper.getParent() == this) {
+                    super.removeView(previousWrapper);
+                    if (tabsGeneration != operationGeneration || this.tabs != previousTabs) {
+                        return;
+                    }
+                }
+                if (this.tabsScrollView == previousWrapper) {
+                    this.tabsScrollView = null;
+                }
+            } else if (previousTabs.getParent() == this) {
+                super.removeView(previousTabs);
+                if (tabsGeneration != operationGeneration || this.tabs != previousTabs) {
+                    return;
+                }
             }
         }
 
@@ -335,36 +424,79 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
 
         // Add new tabs into a ScreenView wrapper (rubber-band stretch)
         if (tabs != null) {
-            tabsScrollView = new ScreenView(getContext());
-            tabsScrollView.setVerticalScrollBarEnabled(false);
-            tabsScrollView.setClipChildren(false);
-            tabsScrollView.setClipToPadding(false);
+            if (currentTheme != null) {
+                tabs.setTheme(currentTheme);
+                if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                    return;
+                }
+            }
+            if (currentLanguage != null) {
+                tabs.setLanguage(currentLanguage);
+                if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                    return;
+                }
+            }
+            ScreenView candidateWrapper = new ScreenView(getContext());
+            candidateWrapper.setVerticalScrollBarEnabled(false);
+            candidateWrapper.setClipChildren(false);
+            candidateWrapper.setClipToPadding(false);
 
             // Sync Tabs internal top padding with Screen offsetY so the first
             // tab visually starts at offsetY from the screen top edge.
             tabs.setTopPadding(offsetY);
+            if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                return;
+            }
 
-            tabsScrollView.addView(tabs);
-            addView(tabsScrollView);
+            this.tabsScrollView = candidateWrapper;
+            candidateWrapper.addView(tabs);
+            if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                return;
+            }
+            super.addView(candidateWrapper);
+            if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                return;
+            }
 
-            // Set listener for tab changes (store reference for cleanup)
-            Tabs.OnTabChangeListener newListener = newIndex -> setActivePanel(newIndex);
-            previousTabChangeListener = newListener;
-            tabs.setOnTabChangeListener(newListener);
+            tabs.addOnTabChangeListener(panelSelectionListener);
+            if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                return;
+            }
             tabs.setAnimationsEnabled(animationsEnabled);
-        } else {
-            previousTabChangeListener = null;
-        }
-
-        // Activate the panel for the initially selected tab
-        if (tabs != null) {
-            int selectedIndex = tabs.getSelectedIndex();
-            if (selectedIndex >= 0) {
-                setActivePanel(selectedIndex);
+            if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+                return;
             }
         }
 
+        int selectedIndex = tabs != null ? tabs.getSelectedIndex() : -1;
+        if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+            return;
+        }
+        setActivePanel(selectedIndex);
+        if (!isCurrentTabsOperation(operationGeneration, tabs)) {
+            return;
+        }
+
         requestLayout();
+    }
+
+    private boolean isCurrentTabsOperation(long generation, @Nullable Tabs candidate) {
+        return tabsGeneration == generation && tabs == candidate;
+    }
+
+    private void validateTabsParent(@Nullable Tabs candidate) {
+        if (candidate == null || candidate.getParent() == null) {
+            return;
+        }
+        boolean ownedByThisScreen = candidate == tabs
+                && (candidate.getParent() == tabsScrollView || candidate.getParent() == this);
+        if (!ownedByThisScreen) {
+            throw new IllegalArgumentException("Tabs already has a foreign parent");
+        }
+    }
+
+    private void syncActivePanelToTabs() {
+        setActivePanel(tabs != null ? tabs.getSelectedIndex() : -1);
     }
 
     /**
@@ -398,23 +530,210 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     }
 
     /**
-     * Sets the array of panels for the screen.
+     * Sets a defensively copied panel array. Repeating equal identity order is idempotent;
+     * reordering preserves the active panel and its wrapper by identity. Removing the active
+     * panel clears the selection.
      *
-     * @param panels the array of Panel objects
+     * @param panels the array of unique, non-null Panel objects, or null to clear the panels
+     * @throws IllegalArgumentException if an entry is null or the same Panel instance occurs more
+     *     than once, or if an entry belongs to a parent not owned by this Screen
      */
     public void setPanels(Panel[] panels) {
-        // Detach previous wrappers if any
-        if (panelWrappers != null) {
-            for (ScreenView w : panelWrappers) {
-                if (w != null && w.getParent() == this) {
-                    super.removeView(w);
+        Panel[] newPanels = validateAndCopyPanels(panels);
+        validatePanelParents(newPanels);
+        if (panelsMutationInProgress) {
+            pendingPanelsSnapshot = newPanels;
+            hasPendingPanelsMutation = true;
+            panelsGeneration++;
+            return;
+        }
+        panelsMutationInProgress = true;
+        try {
+            applyPanelsMutation(newPanels);
+            while (hasPendingPanelsMutation) {
+                Panel[] next = pendingPanelsSnapshot;
+                pendingPanelsSnapshot = null;
+                hasPendingPanelsMutation = false;
+                applyPanelsMutation(next);
+            }
+        } finally {
+            panelsMutationInProgress = false;
+            pendingPanelsSnapshot = null;
+            hasPendingPanelsMutation = false;
+        }
+    }
+
+    private void applyPanelsMutation(Panel[] newPanels) {
+        validatePanelParents(newPanels);
+        if (samePanelIdentityOrder(this.panels, newPanels)) {
+            return;
+        }
+        long operationGeneration = ++panelsGeneration;
+        Panel[] previousPanels = this.panels;
+        ScreenView[] previousWrappers = this.panelWrappers;
+        Panel activePanel = activePanelIndex >= 0
+                && previousPanels != null
+                && activePanelIndex < previousPanels.length
+                ? previousPanels[activePanelIndex] : null;
+
+        IdentityHashMap<Panel, Boolean> retainedPanels = new IdentityHashMap<>();
+        if (previousPanels != null) {
+            for (Panel panel : previousPanels) {
+                retainedPanels.put(panel, Boolean.TRUE);
+            }
+        }
+        if (newPanels != null) {
+            for (Panel panel : newPanels) {
+                if (!retainedPanels.containsKey(panel) && currentTheme != null) {
+                    panel.setTheme(currentTheme);
+                    if (panelsGeneration != operationGeneration) {
+                        return;
+                    }
+                }
+                if (!retainedPanels.containsKey(panel) && currentLanguage != null) {
+                    panel.setLanguage(currentLanguage);
+                    if (panelsGeneration != operationGeneration) {
+                        return;
+                    }
                 }
             }
         }
 
-        this.panels = panels;
-        this.panelWrappers = panels != null ? new ScreenView[panels.length] : null;
+        if (panelsGeneration != operationGeneration) {
+            return;
+        }
+
+        cancelPanelTransition();
+        if (panelsGeneration != operationGeneration) {
+            return;
+        }
+
+        Map<Panel, ScreenView> reusableWrappers = new IdentityHashMap<>();
+        if (previousPanels != null && previousWrappers != null) {
+            for (int i = 0; i < previousPanels.length; i++) {
+                ScreenView wrapper = previousWrappers[i];
+                if (wrapper != null) {
+                    if (wrapper.getParent() == this) {
+                        super.removeView(wrapper);
+                        if (panelsGeneration != operationGeneration) {
+                            return;
+                        }
+                    }
+                    reusableWrappers.put(previousPanels[i], wrapper);
+                }
+            }
+        }
+
+        ScreenView[] newWrappers = newPanels != null ? new ScreenView[newPanels.length] : null;
+        if (newPanels != null) {
+            for (int i = 0; i < newPanels.length; i++) {
+                newWrappers[i] = reusableWrappers.remove(newPanels[i]);
+            }
+        }
+        for (Map.Entry<Panel, ScreenView> entry : reusableWrappers.entrySet()) {
+            ScreenView wrapper = entry.getValue();
+            if (entry.getKey().getParent() == wrapper) {
+                wrapper.removeView(entry.getKey());
+                if (panelsGeneration != operationGeneration) {
+                    return;
+                }
+            }
+        }
+
+        if (panelsGeneration != operationGeneration) {
+            return;
+        }
+
+        this.panels = newPanels;
+        this.panelWrappers = newWrappers;
         this.activePanelIndex = -1;
+
+        // Preserve the previously active panel when it survives the replacement.
+        // When it is gone (shrink/reorder dropped it) fall back to the current
+        // Tabs selection if it points at a valid panel; otherwise clear.
+        int targetIndex = indexOfPanelIdentity(newPanels, activePanel);
+        if (targetIndex < 0 && tabs != null) {
+            int tabsIndex = tabs.getSelectedIndex();
+            if (panelsGeneration != operationGeneration) {
+                return;
+            }
+            if (tabsIndex >= 0 && newPanels != null && tabsIndex < newPanels.length) {
+                targetIndex = tabsIndex;
+            }
+        }
+        setActivePanel(targetIndex);
+        if (panelsGeneration != operationGeneration) {
+            return;
+        }
+        requestLayout();
+    }
+
+    private void validatePanelParents(@Nullable Panel[] candidates) {
+        if (candidates == null) {
+            return;
+        }
+        IdentityHashMap<Panel, ScreenView> ownedWrappers = new IdentityHashMap<>();
+        if (panels != null && panelWrappers != null) {
+            for (int index = 0; index < panels.length; index++) {
+                if (panelWrappers[index] != null) {
+                    ownedWrappers.put(panels[index], panelWrappers[index]);
+                }
+            }
+        }
+        for (Panel panel : candidates) {
+            if (panel.getParent() != null && panel.getParent() != ownedWrappers.get(panel)) {
+                throw new IllegalArgumentException("Panel already has a foreign parent");
+            }
+        }
+    }
+
+    @Nullable
+    private static Panel[] validateAndCopyPanels(@Nullable Panel[] panels) {
+        if (panels == null) {
+            return null;
+        }
+
+        Panel[] copy = Arrays.copyOf(panels, panels.length);
+        IdentityHashMap<Panel, Boolean> identities = new IdentityHashMap<>();
+        for (Panel panel : copy) {
+            if (panel == null) {
+                throw new IllegalArgumentException("Panel array cannot contain null elements");
+            }
+            if (identities.put(panel, Boolean.TRUE) != null) {
+                throw new IllegalArgumentException(
+                        "Panel array cannot contain the same instance more than once");
+            }
+        }
+
+        return copy;
+    }
+
+    private static int indexOfPanelIdentity(@Nullable Panel[] panels, @Nullable Panel panel) {
+        if (panels == null || panel == null) {
+            return -1;
+        }
+        for (int i = 0; i < panels.length; i++) {
+            if (panels[i] == panel) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean samePanelIdentityOrder(
+            @Nullable Panel[] first, @Nullable Panel[] second) {
+        if (first == second) {
+            return true;
+        }
+        if (first == null || second == null || first.length != second.length) {
+            return false;
+        }
+        for (int index = 0; index < first.length; index++) {
+            if (first[index] != second[index]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -430,16 +749,34 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
      * translate animations (anim_slide_bottom_in/top_out and anim_slide_top_in/bottom_out).
      *
      * @param index the index of the panel to activate
+     *              or an invalid index to clear logical and visible panel selection
      */
     public void setActivePanel(int index) {
         if (panels == null || index < 0 || index >= panels.length) {
+            cancelPanelTransition();
+            if (panelWrappers != null) {
+                for (ScreenView wrapper : panelWrappers) {
+                    if (wrapper != null && wrapper.getParent() == this) {
+                        super.removeView(wrapper);
+                    }
+                    if (wrapper != null) {
+                        wrapper.setTranslationY(0);
+                    }
+                }
+            }
+            animatingOutWrapper = null;
             activePanelIndex = -1;
+            requestLayout();
             return;
         }
 
         if (activePanelIndex == index) {
             // Ensure wrapper is created and padding is fresh
-            ensurePanelWrapper(index);
+            ScreenView activeWrapper = ensurePanelWrapper(index);
+            if (activeWrapper.getParent() != this) {
+                addView(activeWrapper);
+                requestLayout();
+            }
             return;
         }
 
@@ -450,14 +787,12 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
         // Cancel current animation if any
         cancelPanelTransition();
 
-        // Update index IMMEDIATELY (before animation) so getActivePanel() returns new panel
-        activePanelIndex = index;
-
         // Lazy-create and attach the new wrapper
         ScreenView newWrapper = ensurePanelWrapper(index);
         if (newWrapper.getParent() != this) {
             addView(newWrapper);
         }
+        activePanelIndex = index;
 
         // If no old wrapper (first call) - no animation
         if (oldWrapper == null || oldWrapper.getParent() != this) {
@@ -510,34 +845,41 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
         // --- Start both animations ---
         final ScreenView oldRef = oldWrapper;
         final ScreenView newRef = newWrapper;
-        currentPanelTransition = new AnimatorSet();
-        currentPanelTransition.playTogether(oldAnim, newAnim);
-        currentPanelTransition.addListener(new AnimatorListenerAdapter() {
+        AnimatorSet transition = new AnimatorSet();
+        currentPanelTransition = transition;
+        transition.playTogether(oldAnim, newAnim);
+        transition.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (oldRef.getParent() == Screen.this) {
-                    Screen.super.removeView(oldRef);
-                }
-                oldRef.setTranslationY(0);
-                newRef.setTranslationY(0);
-
-                animatingOutWrapper = null;
-                currentPanelTransition = null;
+                finishPanelTransition(transition, oldRef, newRef);
             }
 
             @Override
             public void onAnimationCancel(Animator animation) {
-                if (oldRef.getParent() == Screen.this) {
-                    Screen.super.removeView(oldRef);
-                }
-                oldRef.setTranslationY(0);
-                newRef.setTranslationY(0);
-
-                animatingOutWrapper = null;
-                currentPanelTransition = null;
+                finishPanelTransition(transition, oldRef, newRef);
             }
         });
-        currentPanelTransition.start();
+        transition.start();
+    }
+
+    private void finishPanelTransition(
+            @NonNull AnimatorSet transition,
+            @Nullable ScreenView outgoingWrapper,
+            @Nullable ScreenView incomingWrapper) {
+        if (currentPanelTransition != transition) {
+            return;
+        }
+        if (outgoingWrapper != null && outgoingWrapper.getParent() == this) {
+            super.removeView(outgoingWrapper);
+        }
+        if (outgoingWrapper != null) {
+            outgoingWrapper.setTranslationY(0);
+        }
+        if (incomingWrapper != null) {
+            incomingWrapper.setTranslationY(0);
+        }
+        animatingOutWrapper = null;
+        currentPanelTransition = null;
     }
 
     /**
@@ -545,10 +887,50 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
      * The old panel is removed and translationY reset.
      */
     private void cancelPanelTransition() {
-        if (currentPanelTransition != null && currentPanelTransition.isRunning()) {
-            currentPanelTransition.cancel();
-            // onAnimationCancel will handle cleanup
+        AnimatorSet transition = currentPanelTransition;
+        if (transition == null) {
+            return;
         }
+
+        transition.cancel();
+        if (currentPanelTransition == transition) {
+            ScreenView incomingWrapper =
+                    panelWrappers != null
+                                    && activePanelIndex >= 0
+                                    && activePanelIndex < panelWrappers.length
+                            ? panelWrappers[activePanelIndex]
+                            : null;
+            finishPanelTransition(transition, animatingOutWrapper, incomingWrapper);
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (tabs != null) {
+            tabs.addOnTabChangeListener(panelSelectionListener);
+            syncActivePanelToTabs();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (tabs != null) {
+            tabs.removeOnTabChangeListener(panelSelectionListener);
+        }
+        cancelPanelTransition();
+        Toast toast = currentToast;
+        currentToast = null;
+        if (toast != null) {
+            // Clear Screen's internal host observer so a late dismiss cannot re-enter
+            // onHostedToastDismissed during teardown. The consumer callback is left intact.
+            toast.setHostDismissObserver(null);
+            toast.dismiss();
+            if (toast.getParent() == this) {
+                super.removeView(toast);
+            }
+        }
+        super.onDetachedFromWindow();
     }
 
     /**
@@ -564,12 +946,12 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     }
 
     /**
-     * Returns the array of panels.
+     * Returns a defensive copy of the panel array.
      *
      * @return the array of Panel objects
      */
     public Panel[] getPanels() {
-        return panels;
+        return panels != null ? Arrays.copyOf(panels, panels.length) : null;
     }
 
     /**
@@ -619,40 +1001,79 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     // ============================================================
 
     /**
+     * Shows a built, unattached Toast at the top of the screen.
+     *
+     * <p>The supplied Toast must not have a foreign parent. Screen validates that before any
+     * mutation, deterministically dismisses the current toast, installs only Screen's
+     * internal dismissal observer (preserving any consumer callback already set on the
+     * Toast), attaches and shows the Toast through Screen, removes the View after dismissal,
+     * and clears Screen ownership. Screen theme propagation continues to apply to a hosted
+     * Toast.
+     *
+     * @param toast the built Toast to host (required, must be unattached)
+     */
+    public void showToast(@NonNull Toast toast) {
+        if (toast == null) {
+            throw new IllegalArgumentException("Toast cannot be null");
+        }
+        if (toast.getParent() != null) {
+            throw new IllegalArgumentException("Toast already has a foreign parent");
+        }
+
+        // Deterministically dismiss the current toast before hosting the new one. The prior
+        // toast's dismiss path removes its View and clears its host observer. Ownership of
+        // currentToast is transferred to the new toast only after the prior one is torn down.
+        Toast previous = currentToast;
+        if (previous != null && previous != toast) {
+            currentToast = null;
+            previous.setHostDismissObserver(null);
+            previous.dismiss();
+            if (previous.getParent() == this) {
+                removeToastView(previous);
+            }
+        }
+
+        currentToast = toast;
+        if (currentTheme != null) {
+            toast.setTheme(currentTheme);
+        }
+        // Install only Screen's internal observer; preserve the consumer callback. The lambda
+        // captures this specific Toast so dismissal removes the right View and clears the
+        // right ownership slot.
+        toast.setHostDismissObserver(() -> onHostedToastDismissed(toast));
+
+        super.addView(toast);
+        requestLayout();
+        toast.show();
+    }
+
+    /**
+     * Internal dismissal observer for a hosted Toast: removes the View after dismissal and
+     * clears Screen ownership.
+     *
+     * @param toast the Toast that was dismissed
+     */
+    private void onHostedToastDismissed(@NonNull Toast toast) {
+        if (toast.getParent() == this) {
+            removeToastView(toast);
+        }
+        toast.setHostDismissObserver(null);
+        if (currentToast == toast) {
+            currentToast = null;
+        }
+    }
+
+    /**
      * Shows a toast message at the top of the screen.
      *
      * @param text the message text
      * @param duration auto-dismiss duration in milliseconds (use ToastTheme.DURATION_SHORT or DURATION_LONG)
      */
     public void showToast(String text, long duration) {
-        // Dismiss existing toast if any
-        if (currentToast != null && currentToast.isShowing()) {
-            currentToast.dismiss();
-        }
-
-        // Create and configure toast
-        currentToast = new Toast(getContext());
-        if (currentTheme != null) {
-            currentToast.setTheme(currentTheme);
-        }
-        currentToast.setContent(text);
-        currentToast.setDuration(duration);
-        currentToast.setOnDismissListener(() -> {
-            // Remove toast view only if still attached to this Screen
-            if (currentToast != null && currentToast.getParent() == Screen.this) {
-                Screen.this.removeToastView(currentToast);
-            }
-            // Clear listener to prevent memory leak
-            if (currentToast != null) {
-                currentToast.setOnDismissListener(null);
-            }
-            currentToast = null;
-        });
-
-        // Add toast on top of other children (using super.addView to bypass internal logic)
-        super.addView(currentToast);
-        requestLayout();
-        currentToast.show();
+        Toast toast = new Toast(getContext());
+        toast.setContent(text);
+        toast.setDuration(duration);
+        showToast(toast);
     }
 
     /**
@@ -687,8 +1108,7 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     // ============================================================
 
     /**
-     * Propagates the theme to all child components recursively.
-     * This method updates the theme for tabs, panels, and all nested components.
+     * Applies the theme once to a snapshot of current logical tabs, panels, and toast.
      *
      * @param theme the theme to propagate
      */
@@ -699,28 +1119,30 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
         }
 
         // Update tabs theme (setTheme will propagate to children)
-        if (tabs != null) {
-            tabs.setTheme(theme);
+        Tabs tabsSnapshot = tabs;
+        Panel[] panelsSnapshot = panels != null ? panels.clone() : null;
+        Toast toastSnapshot = currentToast;
+        if (tabsSnapshot != null && tabs == tabsSnapshot) {
+            tabsSnapshot.setTheme(theme);
         }
 
         // Update all panels theme (setTheme will propagate to children)
-        if (panels != null) {
-            for (Panel panel : panels) {
-                if (panel != null) {
+        if (panelsSnapshot != null) {
+            for (Panel panel : panelsSnapshot) {
+                if (containsPanelIdentity(panels, panel)) {
                     panel.setTheme(theme);
                 }
             }
         }
 
         // Update toast theme
-        if (currentToast != null) {
-            currentToast.setTheme(theme);
+        if (toastSnapshot != null && currentToast == toastSnapshot) {
+            toastSnapshot.setTheme(theme);
         }
     }
 
     /**
-     * Propagates the language to all child components recursively.
-     * This method updates the language for tabs, panels, and all nested components.
+     * Applies the language once to a snapshot of current logical tabs and panels.
      *
      * @param language the language to propagate
      */
@@ -731,18 +1153,25 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
         }
 
         // Update tabs language (setLanguage will propagate to children)
-        if (tabs != null) {
-            tabs.setLanguage(language);
+        Tabs tabsSnapshot = tabs;
+        Panel[] panelsSnapshot = panels != null ? panels.clone() : null;
+        if (tabsSnapshot != null && tabs == tabsSnapshot) {
+            tabsSnapshot.setLanguage(language);
         }
 
         // Update all panels language (setLanguage will propagate to children)
-        if (panels != null) {
-            for (Panel panel : panels) {
-                if (panel != null) {
+        if (panelsSnapshot != null) {
+            for (Panel panel : panelsSnapshot) {
+                if (containsPanelIdentity(panels, panel)) {
                     panel.setLanguage(language);
                 }
             }
         }
+    }
+
+    private static boolean containsPanelIdentity(
+            @Nullable Panel[] candidates, @Nullable Panel target) {
+        return indexOfPanelIdentity(candidates, target) >= 0;
     }
 
     // ============================================================
@@ -879,7 +1308,40 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     @NonNull
     public static Builder create(@NonNull android.content.Context context,
                                  @NonNull Theme theme) {
+        if (context == null) {
+            throw new IllegalArgumentException("Context cannot be null");
+        }
+        if (theme == null) {
+            throw new IllegalArgumentException("Theme cannot be null");
+        }
         return new Builder(context, theme);
+    }
+
+    /**
+     * Creates a new Builder for Screen with an explicit language.
+     *
+     * <p>This is the preferred parity entry point for the Kotlin two-phase DSL. The built
+     * Screen has both theme and language applied.
+     *
+     * @param context  the Android context (required)
+     * @param theme    the theme to apply (required)
+     * @param language the language to apply (required)
+     * @return a new Builder instance
+     */
+    @NonNull
+    public static Builder create(@NonNull android.content.Context context,
+                                 @NonNull Theme theme,
+                                 @NonNull Language language) {
+        if (context == null) {
+            throw new IllegalArgumentException("Context cannot be null");
+        }
+        if (theme == null) {
+            throw new IllegalArgumentException("Theme cannot be null");
+        }
+        if (language == null) {
+            throw new IllegalArgumentException("Language cannot be null");
+        }
+        return new Builder(context, theme, language);
     }
 
     /**
@@ -888,14 +1350,25 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
     public static class Builder {
         private final android.content.Context context;
         private final Theme theme;
+        private final Language language;
         private Integer backgroundColor;
         private Tabs tabs;
         private Panel[] panels;
         private OnScreenLiftListener onScreenLiftListener;
+        private Integer offsetX;
+        private Integer offsetY;
+        private Integer gapX;
+        private boolean animationsEnabled;
+        private boolean animationsEnabledSet;
 
         private Builder(android.content.Context context, Theme theme) {
+            this(context, theme, null);
+        }
+
+        private Builder(android.content.Context context, Theme theme, Language language) {
             this.context = context;
             this.theme = theme;
+            this.language = language;
         }
 
         /**
@@ -919,6 +1392,44 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
         @NonNull
         public Builder backgroundColorHex(@NonNull String hexColor) {
             this.backgroundColor = android.graphics.Color.parseColor(hexColor);
+            return this;
+        }
+
+        /**
+         * Sets the Screen content offsets and the horizontal Tabs/Panel gap in one call. All
+         * three values MUST be non-negative; a negative value throws before any of the three
+         * is applied.
+         *
+         * @param offsetX the X offset in pixels (must be non-negative)
+         * @param offsetY the Y offset in pixels (must be non-negative)
+         * @param gapX    the horizontal gap in pixels (must be non-negative)
+         * @return this Builder instance
+         * @throws IllegalArgumentException if any value is negative
+         */
+        @NonNull
+        public Builder offsets(int offsetX, int offsetY, int gapX) {
+            if (offsetX < 0 || offsetY < 0 || gapX < 0) {
+                throw new IllegalArgumentException(
+                        "offsets() values cannot be negative: "
+                                + offsetX + ", " + offsetY + ", " + gapX);
+            }
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+            this.gapX = gapX;
+            return this;
+        }
+
+        /**
+         * Enables or disables panel transition animations on the built Screen. When unset the
+         * Screen keeps its default enabled state.
+         *
+         * @param enabled true to enable animations, false to jump instantly
+         * @return this Builder instance
+         */
+        @NonNull
+        public Builder animationsEnabled(boolean enabled) {
+            this.animationsEnabled = enabled;
+            this.animationsEnabledSet = true;
             return this;
         }
 
@@ -965,10 +1476,33 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
          */
         @NonNull
         public Screen build() {
+            // Validate the aggregate BEFORE constructing any Screen state so a bad
+            // configuration never leaves a partially built aggregate.
+            if (tabs != null && panels != null && panels.length != tabs.getItems().size()) {
+                throw new IllegalArgumentException(
+                        "Panel count (" + panels.length + ") must equal tab count ("
+                                + tabs.getItems().size() + ")");
+            }
             Screen screen = new Screen(context);
             screen.setTheme(theme);
+            if (language != null) {
+                screen.setLanguage(language);
+            }
             if (backgroundColor != null) {
                 screen.setBackgroundColor(backgroundColor);
+            }
+            // Apply offsets BEFORE tabs/panels so the layout uses the configured values.
+            if (offsetX != null) {
+                screen.setOffsetX(offsetX);
+            }
+            if (offsetY != null) {
+                screen.setOffsetY(offsetY);
+            }
+            if (gapX != null) {
+                screen.setGapX(gapX);
+            }
+            if (animationsEnabledSet) {
+                screen.setAnimationsEnabled(animationsEnabled);
             }
             // Set panels BEFORE tabs so setActivePanel() can find them
             if (panels != null) {
@@ -984,4 +1518,3 @@ public class Screen extends ViewGroup implements IThemable, ILocalizable {
         }
     }
 }
-
