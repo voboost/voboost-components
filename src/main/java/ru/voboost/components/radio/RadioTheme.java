@@ -13,27 +13,18 @@ class RadioColors {
     public final int unselectedText;
     public final int selectedGradientStart;
     public final int selectedGradientEnd;
-    public final int selectedBorderTop;
-    public final int selectedBorderSide;
-    public final int selectedBorderBottom;
 
     public RadioColors(
             int background,
             int selectedText,
             int unselectedText,
             int selectedGradientStart,
-            int selectedGradientEnd,
-            int selectedBorderTop,
-            int selectedBorderSide,
-            int selectedBorderBottom) {
+            int selectedGradientEnd) {
         this.background = background;
         this.selectedText = selectedText;
         this.unselectedText = unselectedText;
         this.selectedGradientStart = selectedGradientStart;
         this.selectedGradientEnd = selectedGradientEnd;
-        this.selectedBorderTop = selectedBorderTop;
-        this.selectedBorderSide = selectedBorderSide;
-        this.selectedBorderBottom = selectedBorderBottom;
     }
 }
 
@@ -78,10 +69,7 @@ class RadioColorSchemes {
                         Color.parseColor("#ffffff"), // selectedText
                         Color.parseColor("#2d3442"), // unselectedText
                         Color.parseColor("#79bbfd"), // selectedGradientStart
-                        Color.parseColor("#2781dd"), // selectedGradientEnd
-                        Color.parseColor("#8dc6ff"), // selectedBorderTop
-                        Color.parseColor("#519ae5"), // selectedBorderSide
-                        Color.parseColor("#1875d2") // selectedBorderBottom
+                        Color.parseColor("#2781dd") // selectedGradientEnd
                 ));
         SCHEMES.put(
                 Theme.FREE_DARK,
@@ -90,10 +78,7 @@ class RadioColorSchemes {
                         Color.parseColor("#ffffff"), // selectedText
                         Color.parseColor("#cacaca"), // unselectedText
                         Color.parseColor("#79bbfd"), // selectedGradientStart
-                        Color.parseColor("#2781dd"), // selectedGradientEnd
-                        Color.parseColor("#8dc6ff"), // selectedBorderTop
-                        Color.parseColor("#519ae5"), // selectedBorderSide
-                        Color.parseColor("#1875d2") // selectedBorderBottom
+                        Color.parseColor("#2781dd") // selectedGradientEnd
                 ));
         SCHEMES.put(
                 Theme.DREAMER_LIGHT,
@@ -102,10 +87,7 @@ class RadioColorSchemes {
                         Color.parseColor("#2f2e36"), // selectedText
                         Color.parseColor("#2d3442"), // unselectedText
                         Color.parseColor("#eadac8"), // selectedGradientStart
-                        Color.parseColor("#9c8069"), // selectedGradientEnd
-                        Color.parseColor("#eadac8"), // selectedBorderTop
-                        Color.parseColor("#9c8069"), // selectedBorderSide
-                        Color.parseColor("#9c8069") // selectedBorderBottom
+                        Color.parseColor("#9c8069") // selectedGradientEnd
                 ));
         SCHEMES.put(
                 Theme.DREAMER_DARK,
@@ -114,10 +96,7 @@ class RadioColorSchemes {
                         Color.parseColor("#2f2e36"), // selectedText
                         Color.parseColor("#80ffffff"), // unselectedText
                         Color.parseColor("#eadac8"), // selectedGradientStart
-                        Color.parseColor("#9c8069"), // selectedGradientEnd
-                        Color.parseColor("#eadac8"), // selectedBorderTop
-                        Color.parseColor("#9c8069"), // selectedBorderSide
-                        Color.parseColor("#9c8069") // selectedBorderBottom
+                        Color.parseColor("#9c8069") // selectedGradientEnd
                 ));
     }
 

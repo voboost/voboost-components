@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * Data model for a single radio button option.
  *
- * @param value unique option identifier
+ * @param value non-blank option identifier; when identifiers repeat, Radio selects the first segment
  * @param label localized text: language code → display text
  */
 public class RadioButton {
@@ -16,7 +16,7 @@ public class RadioButton {
     /**
      * Creates a new RadioButton.
      *
-     * @param value unique option value
+     * @param value non-blank option value
      * @param label translation map: language code → localized text
      * @throws IllegalArgumentException if value is blank or label is empty
      */
@@ -52,7 +52,7 @@ public class RadioButton {
     }
 
     /**
-     * Returns the unique value.
+     * Returns the option value.
      *
      * @return the value string
      */

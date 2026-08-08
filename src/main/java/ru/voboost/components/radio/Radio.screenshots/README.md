@@ -81,7 +81,7 @@ These screenshots serve as:
 
 To regenerate all screenshots:
 ```bash
-./gradlew recordRoborazziDebug
+./gradlew recordRoborazziRelease
 ```
 
 To verify screenshots match:

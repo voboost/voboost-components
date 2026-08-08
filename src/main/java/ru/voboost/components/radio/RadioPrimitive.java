@@ -41,9 +41,8 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
     private Theme currentTheme = null;
     private String selectedValue = "";
     private OnValueChangeListener onValueChangeListener;
-    /** Pending value change to fire after animation completes. */
-    private String pendingChangeValue = null;
     private Runnable pendingChangeRunnable = null;
+    private long callbackGeneration = 0L;
 
     // Theme and dimensions
     private RadioColors colors;
@@ -226,7 +225,8 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
         if (java.util.Objects.equals(this.buttons, newButtons)) {
             return;
         }
-        
+
+        cancelSelectionTransition();
         this.buttons = newButtons;
 
         // Populate bold font cache for all button texts
@@ -243,6 +243,7 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
         }
 
         measureItems();
+        normalizeSelectedValue();
         requestLayout(); // Force layout recalculation for dynamic width
         invalidate();
     }
@@ -336,28 +337,15 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
      * @param isTriggerCallback whether to trigger onValueChangeListener
      */
     public void setSelectedValue(String value, boolean isTriggerCallback) {
-        if (value != null && !value.equals(this.selectedValue)) {
-            this.selectedValue = value;
-
-            int selectedIndex = findSelectedIndex();
-            if (selectedIndex >= 0
-                    && itemPositions != null
-                    && itemWidths != null
-                    && buttons != null
-                    && selectedIndex < itemPositions.size()
-                    && selectedIndex < itemWidths.size()
-                    && selectedIndex < buttons.size()) {
-                float targetX = itemPositions.get(selectedIndex);
-                float targetWidth = itemWidths.get(selectedIndex);
-
-                // Always snap to position immediately - no animation on initial setup
-                animatedX = targetX;
-                animatedWidth = targetWidth;
-            }
+        String normalizedValue = normalizeValue(value);
+        if (!normalizedValue.equals(this.selectedValue)) {
+            cancelSelectionTransition();
+            this.selectedValue = normalizedValue;
+            updateAnimationPosition();
 
             // Trigger callback if requested (useful for testing)
-            if (isTriggerCallback && onValueChangeListener != null) {
-                onValueChangeListener.onValueChange(value);
+            if (isTriggerCallback && !selectedValue.isEmpty() && onValueChangeListener != null) {
+                onValueChangeListener.onValueChange(selectedValue);
             }
 
             invalidate();
@@ -370,9 +358,7 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
      * @param value the value to select
      */
     public void setSelectedValue(String value) {
-        if (value != null) {
-            setSelectedValue(value, false);
-        }
+        setSelectedValue(value, false);
     }
 
     /**
@@ -411,8 +397,23 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
         this.onValueChangeListener = listener;
     }
 
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        if (!enabled) {
+            if (touchHasTrackedDown) {
+                ViewParent parent = getParent();
+                if (parent != null) {
+                    parent.requestDisallowInterceptTouchEvent(false);
+                }
+            }
+            touchHasTrackedDown = false;
+            touchIsScroll = false;
+        }
+    }
+
     private int findSelectedIndex() {
-        if (buttons == null || selectedValue == null) {
+        if (buttons == null || selectedValue == null || selectedValue.isEmpty()) {
             return -1;
         }
 
@@ -445,12 +446,6 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
         measureItemsInternal(false);
     }
 
-    /**
-     * Internal method to measure items and calculate positions
-     *
-     * @param updateAnimationPosition Whether to update animation position after
-     *                                measurement
-     */
     public void setWidth(int widthPx) {
         this.fixedWidth = widthPx;
         requestLayout();
@@ -460,8 +455,15 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
         return fixedWidth;
     }
 
+    /**
+     * Internal method to measure items and calculate positions
+     *
+     * @param updateAnimationPosition Whether to update animation position after
+     *                                measurement
+     */
     private void measureItemsInternal(boolean updateAnimationPosition) {
         if (buttons == null || buttons.isEmpty()) {
+            clearGeometry();
             return;
         }
 
@@ -524,10 +526,13 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
                 && selectedIndex < buttons.size()) {
             animatedX = itemPositions.get(selectedIndex);
             animatedWidth = itemWidths.get(selectedIndex);
+        } else {
+            animatedX = 0f;
+            animatedWidth = 0f;
         }
     }
 
-    private void animateToPosition(float targetX, float targetWidth) {
+    private void animateToPosition(float targetX, float targetWidth, String callbackValue) {
         cancelAnimations();
 
         final OvershootInterpolator interpolator = new OvershootInterpolator(RadioDimensions.OVERSHOOT_TENSION);
@@ -543,15 +548,23 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
                 });
         positionAnimator.start();
 
-        // Fire value change listener after 300ms delay (during animation)
-        if (pendingChangeValue != null) {
-            removeCallbacks(pendingChangeRunnable);
-            pendingChangeRunnable = () -> {
-                if (pendingChangeValue != null && onValueChangeListener != null) {
-                    onValueChangeListener.onValueChange(pendingChangeValue);
+        // Capture both value and generation so a later programmatic/options
+        // change cannot deliver a callback for stale touch state.
+        if (callbackValue != null) {
+            final long generation = callbackGeneration;
+            final String capturedValue = callbackValue;
+            final Runnable[] runnable = new Runnable[1];
+            runnable[0] = () -> {
+                if (generation == callbackGeneration
+                        && capturedValue.equals(selectedValue)
+                        && onValueChangeListener != null) {
+                    onValueChangeListener.onValueChange(capturedValue);
                 }
-                pendingChangeValue = null;
+                if (pendingChangeRunnable == runnable[0]) {
+                    pendingChangeRunnable = null;
+                }
             };
+            pendingChangeRunnable = runnable[0];
             postDelayed(pendingChangeRunnable, RadioDimensions.VALUE_CHANGE_DELAY);
         }
 
@@ -576,9 +589,42 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
             widthAnimator.cancel();
         }
 
+    }
+
+    private void cancelSelectionTransition() {
+        cancelAnimations();
+        callbackGeneration++;
         if (pendingChangeRunnable != null) {
             removeCallbacks(pendingChangeRunnable);
+            pendingChangeRunnable = null;
         }
+    }
+
+    private String normalizeValue(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        for (RadioButton button : buttons) {
+            if (button != null && value.equals(button.getValue())) {
+                return value;
+            }
+        }
+        return "";
+    }
+
+    private void normalizeSelectedValue() {
+        selectedValue = normalizeValue(selectedValue);
+        updateAnimationPosition();
+    }
+
+    private void clearGeometry() {
+        itemWidths.clear();
+        itemPositions.clear();
+        contentWidth = 0f;
+        totalWidth = 0f;
+        totalHeight = 0f;
+        animatedX = 0f;
+        animatedWidth = 0f;
     }
 
     @Override
@@ -658,6 +704,9 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) {
+            return false;
+        }
         // Ignore touch events if not initialized
         if (!isInitialized()) {
             return false;
@@ -709,6 +758,9 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
                 boolean wasScroll = touchIsScroll;
                 float downX = touchDownX;
                 touchHasTrackedDown = false;
+                if (parent != null) {
+                    parent.requestDisallowInterceptTouchEvent(false);
+                }
                 touchIsScroll = false;
 
                 // Only select when the gesture was a tap (no significant move).
@@ -728,8 +780,6 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
                                 String newValue = button.getValue();
 
                                 if (selectedValue != null && !selectedValue.equals(newValue)) {
-                                    // Store value to fire listener after animation completes
-                                    pendingChangeValue = newValue;
                                     setSelectedValueWithAnimation(newValue);
                                 }
                             }
@@ -744,6 +794,9 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
             case MotionEvent.ACTION_CANCEL: {
                 touchHasTrackedDown = false;
                 touchIsScroll = false;
+                if (parent != null) {
+                    parent.requestDisallowInterceptTouchEvent(false);
+                }
                 return true;
             }
 
@@ -753,8 +806,10 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
     }
 
     private void setSelectedValueWithAnimation(String value) {
-        if (value != null && !value.equals(this.selectedValue)) {
-            this.selectedValue = value;
+        String normalizedValue = normalizeValue(value);
+        if (!normalizedValue.equals(this.selectedValue)) {
+            cancelSelectionTransition();
+            this.selectedValue = normalizedValue;
 
             int selectedIndex = findSelectedIndex();
 
@@ -768,7 +823,10 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
                 float targetX = itemPositions.get(selectedIndex);
                 float targetWidth = itemWidths.get(selectedIndex);
 
-                animateToPosition(targetX, targetWidth);
+                animateToPosition(targetX, targetWidth, selectedValue);
+            } else {
+                animatedX = 0f;
+                animatedWidth = 0f;
             }
 
             invalidate();
@@ -778,7 +836,7 @@ class RadioPrimitive extends View implements IThemable, ILocalizable {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        cancelAnimations();
+        cancelSelectionTransition();
         positionAnimator = null;
         widthAnimator = null;
     }

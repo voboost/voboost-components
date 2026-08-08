@@ -1,0 +1,136 @@
+## Purpose
+Segmented single-select control. The public `Radio` (a `LinearLayout`) owns layout and
+state and delegates Canvas rendering, animation, and touch to the package-private
+`RadioPrimitive`. Follows `component-contract` (Java core + Kotlin Compose wrapper,
+self-contained, pixels) and implements `IThemable`/`ILocalizable` as a leaf that forwards
+to its primitive.
+
+## Requirements
+
+### Requirement: Native hit regions
+
+Radio selection SHALL be dispatched to the primitive child with child-local
+coordinates. Optional title and description regions, cancelled gestures, and
+scroll gestures SHALL not select a value.
+
+#### Scenario: Title tap does not select
+
+- **WHEN** a tap occurs in an optional title or description region
+- **THEN** the selected value remains unchanged
+
+# Gate: ./gradlew testUnit --tests "*RadioTestUnit"
+### Requirement: Public Java API
+
+`Radio` (`radio/Radio.java`) SHALL expose `setButtons(List<RadioButton>)`,
+`setLanguage(Language)`, `setTheme(Theme)` (both throwing on null), optional localized text
+`setTitle`/`setDescriptionAbove`/`setDescription`, value selection
+`setSelectedValue(String)` and a `(String, boolean triggerCallback)` overload,
+`getSelectedValue()`, layout `setWidth(int)`/`setMargin(...)`/margin getters/`isMarginSet()`,
+state getters `getCurrentTheme()`/`getCurrentLanguage()`,
+`setOnValueChangeListener(OnValueChangeListener)`, and
+`setOptionHandler(String value, Consumer<Radio> handler)` for per-option UI callbacks. It
+implements the `theming`/`localization` leaf-delegates-to-primitive pattern.
+
+#### Scenario: Option handler fires for a specific value
+
+- **WHEN** `setOptionHandler("custom", handler)` is set and the user selects "custom"
+- **THEN** the per-option handler runs in addition to the value-change listener
+
+# Gate: ./gradlew testUnit --tests "*RadioTest*"
+
+### Requirement: RadioButton data model
+
+`RadioButton` SHALL expose `(String value, Map<String,String> label)` with `getText(lang)`
+(localized with fallback), `getValue()`, `getLabel()`, and `copy(value, label)`. Fallback
+SHALL be the first available label when the active language is absent.
+
+#### Scenario: Label fallback
+
+- **WHEN** `RadioButton.getText(lang)` is called and the map has no entry for `lang`
+- **THEN** the first value in the map's iteration order is returned, never throwing
+
+# Gate: ./gradlew testUnit --tests "*RadioTest*"
+
+### Requirement: RadioPrimitive rendering per theme family
+
+`RadioPrimitive.onDraw` SHALL paint three layers — rounded background, selection, and
+centered text — choosing the selection fill by theme family: Free themes SHALL use a
+NinePatch slider (`RadioPrimitive.png`) with a parametric fallback if the bitmap is
+unavailable; Dreamer themes SHALL use a parametric rounded rect filled with a
+`LinearGradient`. Text color SHALL change with selection coverage. Per `rendering`,
+`RadioPrimitive` SHALL call `setLayerType(LAYER_TYPE_NONE, null)` (hardware layer
+disabled — contrast Button/Select which use `LAYER_TYPE_HARDWARE`).
+
+#### Scenario: Dreamer theme uses a gradient selection
+
+- **WHEN** a Dreamer theme is active
+- **THEN** the selection background is a `LinearGradient`-filled rounded rect, not a
+  NinePatch
+
+# Manual check: ./gradlew :demo-pixel:test
+
+### Requirement: Animation and delayed value-change callback
+
+Selection SHALL animate via `ValueAnimator` with an `OvershootInterpolator` over the
+documented 400ms duration (constant in `RadioDimensions`). On touch selection,
+`OnValueChangeListener.onValueChange` SHALL fire after a `RadioDimensions.VALUE_CHANGE_DELAY`
+(300ms) delay — during the animation, not synchronously on touch.
+
+#### Scenario: Value-change fires mid-animation
+
+- **WHEN** the user touches a new option
+- **THEN** the 400ms slide animation starts immediately and the value-change callback fires
+  300ms later, while the animation is still running
+
+# Gate: ./gradlew testUnit --tests "*RadioTest*"
+
+### Requirement: Selection normalization and callback validity
+
+The selected value SHALL be normalized to the empty string when it is null, unknown, removed
+from the option list, or the list is empty. Duplicate option values remain supported; the first
+matching segment owns indicator geometry. Empty options SHALL clear measured item geometry and
+indicator geometry. Programmatic selection and option-list changes SHALL cancel running selection
+animations and invalidate delayed touch callbacks. A delayed callback SHALL deliver only its
+captured value while the same selection generation remains current.
+
+#### Scenario: Programmatic selection supersedes a touch callback
+
+- **WHEN** the user taps B and code selects C before B's delayed callback runs
+- **THEN** the selected value is C and no stale callback for B is delivered
+
+# Gate: ./gradlew testUnit --tests "*RadioTestUnit"
+
+### Requirement: Builder API
+
+`Radio` SHALL provide a fluent builder entered via
+`static Radio.Builder create(Context, Theme, Language, List<RadioButton> buttons, String selectedValue)`
+whose chainable methods cover optional text (`title`, `descriptionAbove`, `description`),
+margins (`margin(...)` and the per-side variants), `width(int)`,
+`onValueChange(OnValueChangeListener)`, and `on(String value, Consumer<Radio> handler)` for
+per-option handlers; `build()` SHALL return a configured `Radio`.
+
+#### Scenario: Builder wires required and optional fields
+
+- **WHEN** `Radio.create(ctx, theme, lang, buttons, "en").title(t).on("en", h).build()` runs
+- **THEN** the returned Radio has the title set, "en" selected, and the per-option handler
+  registered for "en"
+
+# Gate: ./gradlew testUnit --tests "*RadioTest*"
+
+### Requirement: Compose wrapper null-clears controlled props
+
+The `Radio` Compose wrapper SHALL treat nullable props (`title`, `descriptionAbove`,
+`descriptionBelow`, `width`) as controlled values per `component-contract`, always driving the
+native setters including null so the corresponding text view is hidden on the same `Radio`
+instance. `width` SHALL pin the radio items area pixel width when non-null and reset to `0`
+(auto-sized by text) when null, mirroring the Java Builder's `width` (default `0`). The Java
+Builder's per-option `on(value, Consumer<Radio>)` handlers are intentionally not exposed;
+`onValueChange` covers selection. `onViewCreated` SHALL be an at-most-once creation hook, never
+replayed on recomposition.
+
+#### Scenario: title and descriptions clear on null
+
+- **WHEN** the wrapper recomposes `title/descriptionAbove/descriptionBelow = A -> null`
+- **THEN** the corresponding text views are hidden on the same `Radio` instance
+
+# Gate: ./gradlew testUnit --tests "*RadioComposeNullableStateTestUnit"

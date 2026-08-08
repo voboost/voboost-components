@@ -225,8 +225,13 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        // Delegate to primitive
-        return primitive.onTouchEvent(event);
+        return super.onTouchEvent(event);
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        primitive.setEnabled(enabled);
     }
 
     @Override
@@ -286,8 +291,16 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
     private void updateTexts() {
         String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
 
-        if (title != null && !title.isEmpty()) {
-            titleView.setText(title.getOrDefault(langCode, title.values().iterator().next()));
+        // A title is present only when it resolves to a non-empty string. This
+        // single predicate drives BOTH the title View visibility and the gap
+        // below it, so an empty-string (or empty-map) title behaves exactly
+        // like a null title: hidden View, no vertical gap.
+        String resolvedTitle = (title != null && !title.isEmpty())
+                ? title.getOrDefault(langCode, title.values().iterator().next())
+                : null;
+        boolean hasTitle = resolvedTitle != null && !resolvedTitle.isEmpty();
+        if (hasTitle) {
+            titleView.setText(resolvedTitle);
             titleView.setVisibility(VISIBLE);
         } else {
             titleView.setVisibility(GONE);
@@ -305,7 +318,7 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
         LayoutParams primitiveParams = (LayoutParams) primitive.getLayoutParams();
         if (hasDescAbove) {
             primitiveParams.topMargin = 0;
-        } else if (title != null) {
+        } else if (hasTitle) {
             primitiveParams.topMargin = RadioTextDimensions.TITLE_TO_DESCRIPTION_GAP_PX;
         } else {
             primitiveParams.topMargin = 0;

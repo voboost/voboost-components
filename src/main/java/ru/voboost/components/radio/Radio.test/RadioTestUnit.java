@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import android.content.Context;
 import android.view.MotionEvent;
@@ -16,6 +17,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import ru.voboost.components.i18n.Language;
@@ -96,10 +98,7 @@ public class RadioTestUnit {
     public void testSetInvalidValue() {
         radio.setButtons(testButtons);
         radio.setSelectedValue("invalid_option");
-        assertEquals(
-                "Invalid value should be set (Radio doesn't validate)",
-                "invalid_option",
-                radio.getSelectedValue());
+        assertEquals("Unknown value should normalize to empty", "", radio.getSelectedValue());
     }
 
     @Test
@@ -300,7 +299,7 @@ public class RadioTestUnit {
         MotionEvent downEvent = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, touchX, 50f, 0);
 
         // Process the touch event
-        boolean handled = radio.onTouchEvent(downEvent);
+        boolean handled = radio.dispatchTouchEvent(downEvent);
 
         // Verify the touch event was handled
         assertTrue("Touch event should be handled", handled);
@@ -379,33 +378,191 @@ public class RadioTestUnit {
     }
 
     @Test
-    public void testAccessibilityFeatures() {
-        // Test that the component has proper content description for accessibility
+    public void testPublicDispatchHandlesPrimitiveHit() {
         radio.setButtons(testButtons);
         radio.setSelectedValue("option1");
+        radio.measure(
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        radio.layout(0, 0, 500, 100);
 
-        // Verify that the component can be used with accessibility services
-        // Note: This is a basic test - in a real implementation, you would
-        // verify more specific accessibility features
-        // We don't check isImportantForAccessibility() as it may return false by default
-        // Instead, we verify that the component handles touch events properly
-
-        // Test that touch events are properly handled for accessibility
         float touchX = 50f; // Position within first button (already selected)
         MotionEvent downEvent = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, touchX, 0f, 0);
 
         // Process the touch event
-        boolean handled = radio.onTouchEvent(downEvent);
+        boolean handled = radio.dispatchTouchEvent(downEvent);
 
         // Verify the touch event was handled
-        assertTrue("Touch event should be handled for accessibility", handled);
+        assertTrue("Touch event should be handled by the primitive", handled);
 
         // Clean up
         downEvent.recycle();
 
         // Verify that the component maintains its state after touch events
-        assertNotNull("Radio should maintain state after accessibility interactions", radio);
+        assertNotNull("Radio should maintain state after public dispatch", radio);
         assertEquals("Selected value should be preserved", "option1", radio.getSelectedValue());
+    }
+
+    @Test
+    public void testNativeDispatchRejectsTextCancelScrollAndDisabledGestures() {
+        radio.setButtons(testButtons);
+        radio.setSelectedValue("option1");
+        radio.setTitle(java.util.Collections.singletonMap("en", "Title"));
+        radio.setDescriptionAbove(java.util.Collections.singletonMap("en", "Above"));
+        radio.setDescription(java.util.Collections.singletonMap("en", "Below"));
+        radio.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        radio.layout(0, 0, 600, 300);
+
+        View title = radio.getChildAt(0);
+        tap(radio, title.getLeft() + title.getWidth() / 2f, title.getTop() + title.getHeight() / 2f);
+        View description = radio.getChildAt(3);
+        tap(radio, description.getLeft() + description.getWidth() / 2f,
+                description.getTop() + description.getHeight() / 2f);
+        assertEquals("option1", radio.getSelectedValue());
+
+        View primitive = radio.getChildAt(2);
+        float secondX = primitive.getLeft() + primitive.getWidth() / 2f;
+        float y = primitive.getTop() + primitive.getHeight() / 2f;
+        dispatch(radio, MotionEvent.ACTION_DOWN, secondX, y);
+        dispatch(radio, MotionEvent.ACTION_CANCEL, secondX, y);
+        dispatch(radio, MotionEvent.ACTION_UP, secondX, y);
+        assertEquals("option1", radio.getSelectedValue());
+
+        dispatch(radio, MotionEvent.ACTION_DOWN, secondX, y);
+        dispatch(radio, MotionEvent.ACTION_MOVE, secondX, y + 100f);
+        dispatch(radio, MotionEvent.ACTION_UP, secondX, y + 100f);
+        assertEquals("option1", radio.getSelectedValue());
+
+        dispatch(radio, MotionEvent.ACTION_DOWN, secondX, y);
+        radio.setEnabled(false);
+        dispatch(radio, MotionEvent.ACTION_UP, secondX, y);
+        assertEquals("option1", radio.getSelectedValue());
+
+        radio.setEnabled(true);
+        tap(radio, secondX, y);
+        assertEquals("option2", radio.getSelectedValue());
+    }
+
+    @Test
+    public void testUnknownAndRemovedSelectionsNormalizeToEmpty() {
+        radio.setButtons(testButtons);
+        radio.setSelectedValue("option2");
+        assertTrue(primitiveFloat("animatedWidth") > 0f);
+        radio.setSelectedValue("unknown");
+        assertEquals("", radio.getSelectedValue());
+        assertEquals(0f, primitiveFloat("animatedX"), 0f);
+        assertEquals(0f, primitiveFloat("animatedWidth"), 0f);
+
+        radio.setSelectedValue("option2");
+        radio.setButtons(Arrays.asList(testButtons.get(0), testButtons.get(2)));
+        assertEquals("", radio.getSelectedValue());
+        assertEquals(0f, primitiveFloat("animatedX"), 0f);
+        assertEquals(0f, primitiveFloat("animatedWidth"), 0f);
+    }
+
+    @Test
+    public void testEmptyOptionsClearSelectionAndGeometry() {
+        radio.setButtons(testButtons);
+        radio.setSelectedValue("option1");
+        radio.setButtons(Arrays.<RadioButton>asList());
+        radio.measure(View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        assertEquals("", radio.getSelectedValue());
+        assertEquals(0, radio.getChildAt(2).getMeasuredWidth());
+        assertEquals(0, radio.getChildAt(2).getMeasuredHeight());
+    }
+
+    @Test
+    public void testDuplicateValuesUseFirstSegmentAndRemainValid() {
+        RadioButton first = new RadioButton("same", java.util.Collections.singletonMap("en", "First"));
+        RadioButton second = new RadioButton("same", java.util.Collections.singletonMap("en", "Second"));
+        radio.setButtons(Arrays.asList(first, second));
+        radio.setSelectedValue("same");
+        assertEquals("same", radio.getSelectedValue());
+        assertEquals(0f, primitiveFloat("animatedX"), 0f);
+        assertTrue(primitiveFloat("animatedWidth") > 0f);
+    }
+
+    @Test
+    public void testProgrammaticSelectionCancelsDelayedTouchCallback() {
+        final int[] callbacks = {0};
+        radio.setButtons(testButtons);
+        radio.setSelectedValue("option1");
+        radio.setOnValueChangeListener(value -> callbacks[0]++);
+        radio.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        radio.layout(0, 0, 600, 100);
+        View primitive = radio.getChildAt(2);
+        float x = primitive.getLeft() + primitive.getWidth() / 2f;
+        float y = primitive.getTop() + primitive.getHeight() / 2f;
+
+        tap(radio, x, y);
+        assertEquals("option2", radio.getSelectedValue());
+        radio.setSelectedValue("option3");
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
+        assertEquals("option3", radio.getSelectedValue());
+        assertEquals(0, callbacks[0]);
+    }
+
+    @Test
+    public void testEmptyStringTitleLeavesNoGap() {
+        radio.setButtons(testButtons);
+        radio.setSelectedValue("option1");
+
+        // Empty-string title: must hide the title View and leave NO vertical gap
+        // below it. The layout below the title must match a Radio whose title is
+        // null (the previous correct behavior for the absent-title case).
+        Map<String, String> emptyTitle = new HashMap<>();
+        emptyTitle.put("en", "");
+        radio.setTitle(emptyTitle);
+
+        radio.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        radio.layout(0, 0, 600, 300);
+
+        View title = radio.getChildAt(0);
+        assertEquals("Empty-string title View must be GONE", View.GONE, title.getVisibility());
+
+        View primitive = radio.getChildAt(2);
+
+        // Reference Radio with a null title
+        Radio nullTitleRadio = new Radio(context);
+        nullTitleRadio.setButtons(testButtons);
+        nullTitleRadio.setSelectedValue("option1");
+        nullTitleRadio.setTheme(Theme.FREE_LIGHT);
+        nullTitleRadio.setLanguage(Language.EN);
+        nullTitleRadio.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        nullTitleRadio.layout(0, 0, 600, 300);
+        View nullPrimitive = nullTitleRadio.getChildAt(2);
+
+        assertEquals("Empty-string title must match null-title layout (primitive top)",
+                nullTitleRadio.getTop() + nullPrimitive.getTop(),
+                radio.getTop() + primitive.getTop());
+        assertEquals("Empty-string title primitive topMargin must be 0",
+                0, ((android.widget.LinearLayout.LayoutParams) primitive.getLayoutParams()).topMargin);
+    }
+
+    private static void tap(View view, float x, float y) {
+        dispatch(view, MotionEvent.ACTION_DOWN, x, y);
+        dispatch(view, MotionEvent.ACTION_UP, x, y);
+    }
+
+    private static void dispatch(View view, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    private float primitiveFloat(String fieldName) {
+        try {
+            java.lang.reflect.Field field = RadioPrimitive.class.getDeclaredField(fieldName);
+            field.setAccessible(true);
+            return field.getFloat(radio.getChildAt(2));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @Test
