@@ -21,7 +21,7 @@ This directory contains reference screenshots for Buttons component visual regre
 
 To regenerate all screenshots:
 ```bash
-./gradlew recordRoborazziDebug
+./gradlew recordRoborazziRelease
 ```
 
 Then copy generated images from `build/outputs/roborazzi/` to this directory.

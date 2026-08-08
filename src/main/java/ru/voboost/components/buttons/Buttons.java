@@ -36,7 +36,7 @@ import ru.voboost.components.theme.Theme;
  * Description text below (optional, marginTop 14px)
  * </pre>
  *
- * Supports {@code selectedValue} — the selected button gets PRIMARY style, others SECONDARY.
+ * Supports {@code selectedValue} — all buttons are SECONDARY; the stored value does not change styling.
  */
 public class Buttons extends LinearLayout implements IThemable, ILocalizable {
 
@@ -225,6 +225,16 @@ public class Buttons extends LinearLayout implements IThemable, ILocalizable {
         updateTexts();
     }
 
+    /**
+     * Clears the active language so localized text falls back to the default ("en") code.
+     * Idempotent and safe to call on the main thread. This is the null-reset counterpart of
+     * {@link #setLanguage(Language)}, which rejects null to protect Java callers.
+     */
+    public void resetLanguage() {
+        this.currentLanguage = null;
+        updateTexts();
+    }
+
     @Override
     public void propagateLanguage(Language language) {
         // Buttons have no localization
@@ -298,6 +308,11 @@ public class Buttons extends LinearLayout implements IThemable, ILocalizable {
         updateButtonStyles();
     }
 
+    /**
+     * Forces every child Button to {@link ButtonStyle#SECONDARY}. Buttons are independent
+     * secondary actions with no selected/primary state, so {@link ButtonConfig#getStyle()} is
+     * informational only and is intentionally ignored here.
+     */
     private void updateButtonStyles() {
         // Buttons are independent secondary actions — there is no selected/primary state.
         for (int i = 0; i < buttonViews.size(); i++) {

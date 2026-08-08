@@ -1,9 +1,12 @@
 # Buttons Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | **Buttons** | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Buttons.ru.md)
+
 ## Architecture
 
-- **[Buttons.java](Buttons.java)** — Java Custom View: canvas rendering, touch, state
-- **[Buttons.kt](Buttons.kt)** — Kotlin Compose wrapper: lightweight AndroidView integration
+- **[Buttons.java](Buttons.java)** — Java Custom View: `LinearLayout` that lays out optional title/description text plus a row of child `Button` views (rendering is delegated to the buttons)
+- **[Buttons.compose.kt](Buttons.compose.kt)** — Kotlin Compose wrapper: lightweight AndroidView integration
 
 Java handles all logic. Kotlin wrapper only bridges to Compose.
 
@@ -27,7 +30,22 @@ buttons.setOnValueChangeListener(newValue -> {
 parentLayout.addView(buttons);
 ```
 
-### Kotlin
+### Kotlin (recommended — DSL)
+
+The receiver-lambda extensions defined in `Section.kt` wrap the Java Builder so Kotlin callers
+never write `.create()`/`.build()`. The lambda runs against `Buttons.Builder`, so optional
+properties are set as Builder method calls (`title(map)`, `margin(l, t, r, b)`,
+`onValueChange { }`).
+
+```kotlin
+section.addButtons(Theme.FREE_DARK, Language.EN, configs, "value1") {
+    title(titles)
+    margin(0, 20, 0, 20)
+    onValueChange { /* Handle selection change */ }
+}
+```
+
+### Kotlin (View API)
 
 ```kotlin
 val configs = listOf(
@@ -75,14 +93,24 @@ void setSelectedValue(String value)
 String getSelectedValue()
 
 // Optional text
-void setRightText(Map<String, String> text)  // Localized text to the right
-void setDescription(Map<String, String> text)  // Localized description below
+void setTitle(Map<String, String> text)              // Localized title above everything
+void setDescriptionAbove(Map<String, String> text)    // Localized description below the title
+void setRightText(Map<String, String> text)           // Localized text to the right
+void setDescription(Map<String, String> text)         // Localized description below
 
 // Theme & Language
 void setTheme(Theme theme)
 Theme getCurrentTheme()
 void setLanguage(Language language)
 Language getCurrentLanguage()
+
+// Margin (managed by parent Section)
+void setMargin(int left, int top, int right, int bottom)
+int getMarginLeft()
+int getMarginTop()
+int getMarginRight()
+int getMarginBottom()
+boolean isMarginSet()
 
 // Events
 void setOnValueChangeListener(OnValueChangeListener listener)
@@ -92,6 +120,40 @@ interface OnValueChangeListener {
 }
 ```
 
+### Builder API
+
+Fluent builder for constructing a fully-configured `Buttons` view. This is the Java entry
+point; in Kotlin prefer the DSL extension shown in
+[Kotlin (recommended — DSL)](#kotlin-recommended--dsl), which wraps this Builder.
+
+```java
+Buttons buttons = Buttons.create(context, Theme.FREE_DARK, Language.EN, configs, "value1")
+    .title(titles)
+    .descriptionAbove(descAbove)
+    .rightText(right)
+    .description(desc)
+    .margin(0, 20, 0, 20)
+    .onValueChange(newValue -> { /* ... */ })
+    .build();
+```
+
+```java
+static Buttons.Builder create(Context, Theme, Language, List<ButtonConfig> buttons, String selectedValue)
+
+// Builder methods (each returns the Builder for chaining)
+Builder title(Map<String, String> title)
+Builder descriptionAbove(Map<String, String> descriptionAbove)
+Builder rightText(Map<String, String> rightText)
+Builder description(Map<String, String> description)
+Builder marginTop(int top)
+Builder marginBottom(int bottom)
+Builder marginLeft(int left)
+Builder marginRight(int right)
+Builder margin(int left, int top, int right, int bottom)
+Builder onValueChange(OnValueChangeListener listener)
+Buttons build()
+```
+
 ### Compose Wrapper
 
 ```kotlin
@@ -99,14 +161,25 @@ interface OnValueChangeListener {
 fun Buttons(
     buttons: List<ButtonConfig>,
     theme: Theme,
+    title: Map<String, String>? = null,
+    descriptionAbove: Map<String, String>? = null,
     selectedValue: String? = null,
     onValueChange: ((String) -> Unit)? = null,
     rightText: Map<String, String>? = null,
     description: Map<String, String>? = null,
-    lang: Language? = null,
+    language: Language? = null,
     onViewCreated: ((Buttons) -> Unit)? = null
 )
 ```
+
+Nullable props are controlled values: a non-null value applies it and a later `null` clears or
+resets the corresponding native state on the same `Buttons` instance. `title`/`descriptionAbove =
+null` hide those text views; `selectedValue = null` clears the stored selection; `rightText`/
+`description = null` hide those text views; `language = null` calls `resetLanguage()` (localized
+text falls back to "en"). The optional `onValueChange` is physically cleared when `null` and the
+same remembered native listener is reinstalled when it becomes non-null again, so `A -> B -> null
+-> A` never leaves a stale delivery path. `onViewCreated` is an at-most-once creation hook — it is
+never replayed on recomposition.
 
 ### ButtonConfig
 
@@ -117,12 +190,17 @@ public class ButtonConfig {
     @NonNull
     private final String text;  // Display text
     @NonNull
-    private final ButtonStyle style;  // ButtonStyle.PRIMARY or ButtonStyle.SECONDARY
+    private final ButtonStyle style;  // Informational only — always rendered as SECONDARY
 
     public ButtonConfig(@NonNull String value, @NonNull String text, @NonNull ButtonStyle style)
     public ButtonConfig(@NonNull String value, @NonNull String text)  // Defaults to SECONDARY
 }
 ```
+
+The `style` field is **informational only**. `Buttons` always renders every child as
+`ButtonStyle.SECONDARY` and never promotes a button to `PRIMARY`; `updateButtonStyles()` does
+not consult `style`. The field is retained for API stability so callers can express intent
+without affecting rendering.
 
 ## Layout
 
@@ -144,34 +222,36 @@ Description text below (optional, marginTop 14px)
 
 | Enum | Primary BG | Secondary BG |
 |------|-----------|-------------|
-| `Theme.FREE_LIGHT` | Blue `#4099f3` | Light gray `#e8ecf0` |
+| `Theme.FREE_LIGHT` | Blue `#4099f3` | White `#ffffff` |
 | `Theme.FREE_DARK` | Blue `#4099f3` | Dark gray `#373f4a` |
-| `Theme.DREAMER_LIGHT` | Brown `#9c8069` | Dark gray `#40444a` |
+| `Theme.DREAMER_LIGHT` | Brown `#9c8069` | White `#ffffff` |
 | `Theme.DREAMER_DARK` | Brown `#9c8069` | Dark gray `#40444a` |
 
 Colors defined in [ButtonsTheme.java](ButtonsTheme.java).
 
 ## Selection
 
-- The selected button gets `ButtonStyle.PRIMARY` style
-- Other buttons get `ButtonStyle.SECONDARY` style
-- Selection is managed via `selectedValue` property
+- All buttons are rendered as `ButtonStyle.SECONDARY` — buttons are independent secondary actions, there is no selected/primary state
+- `selectedValue` is still stored and reported via `getSelectedValue()`, but it does not change any button's visual style
+- Programmatic `setSelectedValue(String)` does NOT fire `OnValueChangeListener` — only a user tap on a child Button fires the callback, exactly once with that button's value
 
 ## Dimensions
 
-All sizes in **pixels** (automotive requirement). Constants in `ButtonsDimensions`.
+All sizes in **pixels** (automotive requirement). Button geometry lives in `ButtonTheme`;
+container gaps and label sizes live in `ButtonsDimensions`. The title text size (32px) is set
+directly in `Buttons.init`, larger than the 24px description/right-text.
 
 | Property | Value |
 |----------|-------|
 | Button height | 70px |
 | Button corner radius | 35px (pill shape) |
 | Button text size | 28px |
-| Button horizontal padding | 40px |
-| Button min width | 200px |
-| Button gap | 20px |
+| Button horizontal padding | 38px |
+| Button gap | 10px (each child carries a 10px left margin, including the first) |
 | Buttons to text gap | 20px |
 | Buttons to description gap | 14px |
-| Text size | 28px |
+| Title text size | 32px |
+| Description / right-text size | 24px |
 
 ## Performance
 
@@ -187,10 +267,11 @@ This optimization reduces view creation overhead and improves performance when u
 ```
 buttons/
 ├── Buttons.java             # Core implementation
-├── Buttons.kt               # Compose wrapper
+├── Buttons.compose.kt               # Compose wrapper
 ├── ButtonConfig.java         # Button configuration
 ├── ButtonsTheme.java         # Colors, dimensions, schemes
-├── Buttons.md               # This doc
+├── Buttons.md               # This doc (English)
+├── Buttons.ru.md            # Russian translation
 ├── Buttons.test/
 │   ├── ButtonsTestUnit.java  # Unit tests
 │   └── ButtonsTestVisual.java # Visual regression tests

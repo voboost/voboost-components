@@ -5,6 +5,11 @@ import ru.voboost.components.button.ButtonStyle;
 
 /**
  * Configuration for a single button within Buttons.
+ *
+ * <p>The {@code style} field is informational only. {@link Buttons} always renders every child
+ * as {@link ButtonStyle#SECONDARY} and never promotes a button to {@link ButtonStyle#PRIMARY};
+ * {@link Buttons#updateButtonStyles()} does not consult this field. It is retained for API
+ * stability so callers can express intent without changing rendering.
  */
 public class ButtonConfig {
     @NonNull
@@ -31,6 +36,15 @@ public class ButtonConfig {
     public String getValue() { return value; }
     @NonNull
     public String getText() { return text; }
+
+    /**
+     * Returns the configured style.
+     *
+     * <p>Informational only — {@link Buttons} ignores it and always renders every child as
+     * {@link ButtonStyle#SECONDARY}. Retained for API stability.
+     *
+     * @return the configured style (never {@code null})
+     */
     @NonNull
     public ButtonStyle getStyle() { return style; }
 }

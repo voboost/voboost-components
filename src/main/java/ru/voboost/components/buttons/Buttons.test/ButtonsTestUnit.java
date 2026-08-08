@@ -3,6 +3,8 @@ package ru.voboost.components.buttons;
 import static org.junit.Assert.*;
 
 import android.content.Context;
+import android.view.MotionEvent;
+import android.view.View;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -90,17 +92,101 @@ public class ButtonsTestUnit {
 
     @Test
     public void testOnValueChangeListener() {
-        final String[] selectedValues = {null};
+        // Programmatic setSelectedValue MUST NOT fire the listener — only a user tap does.
+        final int[] calls = {0};
+        final String[] received = {null};
         List<ButtonConfig> configs = Arrays.asList(
                 new ButtonConfig("value1", "Text 1"),
                 new ButtonConfig("value2", "Text 2")
         );
         buttons.setButtons(configs);
-        buttons.setOnValueChangeListener(newValue -> selectedValues[0] = newValue);
+        buttons.setOnValueChangeListener(newValue -> {
+            received[0] = newValue;
+            calls[0]++;
+        });
 
         buttons.setSelectedValue("value1");
-        // Note: setSelectedValue doesn't trigger listener, only click does
-        // We need to simulate a click
+
+        assertEquals("value1", buttons.getSelectedValue());
+        assertEquals("Programmatic setSelectedValue must not fire the listener",
+                0, calls[0]);
+        assertNull(received[0]);
+    }
+
+    @Test
+    public void testUserTapFiresListenerOncePerButton() {
+        // A DOWN/UP tap on each enabled child Button updates selectedValue and fires the
+        // listener exactly once with that button's value.
+        final int[] calls = {0};
+        final String[] received = {null};
+        List<ButtonConfig> configs = Arrays.asList(
+                new ButtonConfig("value1", "Text 1"),
+                new ButtonConfig("value2", "Text 2"),
+                new ButtonConfig("value3", "Text 3")
+        );
+        buttons.setButtons(configs);
+        buttons.setOnValueChangeListener(newValue -> {
+            received[0] = newValue;
+            calls[0]++;
+        });
+
+        layoutButtons(buttons, configs.size());
+
+        for (int i = 0; i < configs.size(); i++) {
+            int before = calls[0];
+            tap(buttons.buttonViews.get(i));
+            assertEquals("Listener fires exactly once per tap", before + 1, calls[0]);
+            assertEquals("value" + (i + 1), received[0]);
+            assertEquals(configs.get(i).getValue(), buttons.getSelectedValue());
+        }
+    }
+
+    @Test
+    public void testTapOnDisabledButtonDoesNotFireListener() {
+        final int[] calls = {0};
+        List<ButtonConfig> configs = Arrays.asList(
+                new ButtonConfig("value1", "Text 1"),
+                new ButtonConfig("value2", "Text 2")
+        );
+        buttons.setButtons(configs);
+        buttons.setOnValueChangeListener(newValue -> calls[0]++);
+        buttons.setSelectedValue("value1");
+
+        layoutButtons(buttons, configs.size());
+
+        // Disable the second button, then tap it: no callback, selection unchanged.
+        buttons.buttonViews.get(1).setEnabled(false);
+        tap(buttons.buttonViews.get(1));
+
+        assertEquals("Disabled button tap must not fire the listener", 0, calls[0]);
+        assertEquals("value1", buttons.getSelectedValue());
+    }
+
+    private static void layoutButtons(Buttons buttons, int buttonCount) {
+        int width = 1000;
+        int height = 200;
+        buttons.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        buttons.layout(0, 0, width, height);
+        // Force each child Button (and its primitive) to lay out so touch hit-testing resolves.
+        for (int i = 0; i < buttonCount; i++) {
+            View child = buttons.buttonViews.get(i);
+            child.layout(child.getLeft(), child.getTop(),
+                    child.getLeft() + child.getMeasuredWidth(),
+                    child.getTop() + child.getMeasuredHeight());
+        }
+    }
+
+    private static void tap(View view) {
+        float x = view.getWidth() / 2f;
+        float y = view.getHeight() / 2f;
+        MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, x, y, 0);
+        view.dispatchTouchEvent(down);
+        view.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
     }
 
     @Test
@@ -108,7 +194,8 @@ public class ButtonsTestUnit {
         Map<String, String> rightText = Map.of("en", "Right Text", "ru", "Правый текст");
         buttons.setRightText(rightText);
         buttons.setLanguage(Language.EN);
-        assertNotNull("Right text should be set", rightText);
+        assertEquals("Language should be EN after set", Language.EN, buttons.getCurrentLanguage());
+        assertNotNull("Buttons should accept rightText without error", buttons);
     }
 
     @Test
@@ -116,7 +203,8 @@ public class ButtonsTestUnit {
         Map<String, String> description = Map.of("en", "Description", "ru", "Описание");
         buttons.setDescription(description);
         buttons.setLanguage(Language.EN);
-        assertNotNull("Description should be set", description);
+        assertEquals("Language should be EN after set", Language.EN, buttons.getCurrentLanguage());
+        assertNotNull("Buttons should accept description without error", buttons);
     }
 
     @Test
