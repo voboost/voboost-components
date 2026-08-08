@@ -44,6 +44,20 @@ public final class SectionTheme {
     /** Bottom margin below the section (spacing between sections) */
     public static final int BOTTOM_MARGIN = 25;
 
+    /** Fixed height of the section title bar */
+    public static final int TITLE_BAR_HEIGHT = 98;
+
+    /**
+     * Fixed height of a title-checkbox (checkbox-as-title mode).
+     *
+     * <p>
+     * Measured with {@link android.view.View.MeasureSpec#EXACTLY} so the
+     * checkbox height is independent of the label's bold-font metrics, which
+     * differ between the ASCII and Unicode bold typefaces and otherwise shifted
+     * the checkbox vertically when the title language changed.
+     */
+    public static final int TITLE_CHECKBOX_HEIGHT = 42;
+
     /** Title text left margin inside the section */
     public static final int TITLE_MARGIN_START = 30;
 
@@ -61,6 +75,10 @@ public final class SectionTheme {
 
     /** Title text size */
     public static final int TITLE_TEXT_SIZE = 32;
+
+    /** Expand/collapse animation duration (ms). Matches the native vehicle
+     *  settings AnimHeightView (200ms, DecelerateInterpolator). */
+    public static final int EXPAND_ANIMATION_DURATION = 200;
 
     /** Border width - vendor has no border, set to 0 */
     public static final int BORDER_WIDTH = 0;

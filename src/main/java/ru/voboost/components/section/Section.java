@@ -3,9 +3,15 @@ package ru.voboost.components.section;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -17,11 +23,13 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -57,7 +65,7 @@ import ru.voboost.components.theme.Theme;
  * section.setTheme(Theme.FREE_DARK);
  * section.setLanguage(Language.EN);
  * section.setTitle(Map.of("en", "Language Selection", "ru", "Выбор языка"));
- * section.addRadio(buttons, selectedValue, theme, language);
+ * section.addRadio(radio);
  * </pre>
  */
 public class Section extends ViewGroup implements IThemable, ILocalizable {
@@ -77,9 +85,19 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         private final Map<String, String> title;
         private final Map<String, String> text;
 
+        /**
+         * Creates an immutable popup block; both maps are copied in iteration order.
+         *
+         * @param title optional localized title
+         * @param text required localized body text
+         * @throws IllegalArgumentException if text is null
+         */
         public PopupBlock(@Nullable Map<String, String> title, Map<String, String> text) {
-            this.title = title;
-            this.text = text;
+            if (text == null) {
+                throw new IllegalArgumentException("PopupBlock text cannot be null");
+            }
+            this.title = copyLocalizedMap(title);
+            this.text = copyLocalizedMap(text);
         }
 
         @Nullable
@@ -99,8 +117,8 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     private Theme currentTheme;
     private Language currentLanguage;
 
-    // Children management
-    private final List<View> children = new ArrayList<>();
+    // Visibility before collapse. Child ownership is derived from direct ViewGroup children.
+    private final Map<View, Integer> collapsedChildVisibilities = new IdentityHashMap<>();
 
     // Title-checkbox (collapsible mode)
     private Checkbox titleCheckbox;
@@ -115,6 +133,12 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     private static volatile Bitmap infoIconBitmap;
     private Paint infoIconBitmapPaint;
 
+    // Cached tint ColorFilter for the info icon (light themes tint the white PNG via
+    // SRC_IN). Recreated in updateColors only when the theme-driven tint value changes,
+    // so onDraw reuses one PorterDuffColorFilter instead of allocating per frame.
+    private PorterDuffColorFilter cachedInfoIconFilter;
+    private int cachedInfoIconTint = -1;
+
     // Section-level padding (content area inside title bar)
     private Integer paddingTop;
     private Integer paddingBottom;
@@ -128,8 +152,13 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     private Paint titleGradientPaint;
     private Paint titlePaint;
 
+    // Cached title Typeface (avoids synchronized Font.getBold per draw frame).
+    // Refreshed via updateTitleTypeface() when the title text or language changes.
+    private Typeface cachedTitleTypeface;
+
     // Drawing paths for rounded corners
     private Path titleBarPath;
+    private final Path backgroundPath = new Path();
 
     // Reusable drawing objects (performance optimization)
     private final RectF drawRectF = new RectF();
@@ -143,6 +172,23 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
 
     // Calculated dimensions
     private int titleBarHeight;
+
+    // Expand/collapse animation state (Voyah AnimHeightView-style).
+    // expandProgress: 1 = fully expanded, 0 = fully collapsed.
+    // animatedHeight: height used by onMeasure while animating; <0 means "no override".
+    // firstLayout: suppress the animation on the very first layout pass so the
+    // initial state appears instantly (no startup expand animation).
+    private ValueAnimator expandAnimator;
+    private float expandProgress = 1f;
+    private int animatedHeight = -1;
+    private boolean firstLayout = true;
+    private final float[] bgRadii = new float[8];
+    // Last computed full-content height (set in onMeasure), reused as the
+    // expand-animation target so the animator does not need to remeasure.
+    private int lastExpandedHeight = 0;
+    private long transitionGeneration = 0;
+    private Integer paddingLeft;
+    private Integer paddingRight;
 
     // ============================================================
     // CONSTRUCTORS
@@ -193,7 +239,11 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         titlePaint.setTextSize(SectionTheme.TITLE_TEXT_SIZE);
         titlePaint.setTextAlign(Paint.Align.LEFT);
         // Font.getBold() never returns null, throws RuntimeException if font file not found
-        titlePaint.setTypeface(Font.getBold(context, ""));
+        Typeface defaultTitleTypeface = Font.getBold(context, "");
+        titlePaint.setTypeface(defaultTitleTypeface);
+        // Seed the cached title typeface with the default; updateTitleTypeface()
+        // refreshes it (in setTitle/setLanguage) so onDraw never resolves Font.
+        cachedTitleTypeface = defaultTitleTypeface;
 
         // Initialize paths
         titleBarPath = new Path();
@@ -216,19 +266,23 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
             throw new IllegalArgumentException("Title cannot be null or empty");
         }
 
-        // Equality check to avoid unnecessary work on recomposition
-        if (java.util.Objects.equals(this.title, title)) {
+        Map<String, String> titleSnapshot = copyLocalizedMap(title);
+        if (java.util.Objects.equals(this.title, titleSnapshot)) {
             return;
         }
 
-        this.title = title;
+        this.title = titleSnapshot;
         calculateTitleBarHeight();
+        updateTitleTypeface();
         requestLayout();
         invalidate();
 
         if (titleCheckbox != null) {
-            titleCheckbox.setLabel(title);
+            titleCheckbox.setLabel(titleSnapshot);
             titleCheckbox.setLabelBold(true);
+        }
+        if (popup != null && popup.isShowing()) {
+            popup.setTitle(titleSnapshot);
         }
     }
 
@@ -244,20 +298,29 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     /**
      * Returns the title text for the current language.
      *
-     * @return the title text, or empty string if no title is set
+     * @return exact-language title, first non-null stable fallback, or empty if no title is set
      */
     public String getTitleText() {
-        if (title == null || currentLanguage == null) {
+        if (title == null || title.isEmpty()) {
             return "";
         }
 
-        String languageCode = currentLanguage.getCode();
-        if (languageCode == null) {
-            return "";
+        String code = currentLanguage != null ? currentLanguage.getCode() : null;
+        String text = code != null ? title.get(code) : null;
+        if (text == null) {
+            text = firstNonNull(title);
         }
-
-        String text = title.get(languageCode);
         return text != null ? text : "";
+    }
+
+    /**
+     * Resolves and caches the bold Typeface for the current title text so onDraw
+     * never performs a synchronized Font lookup. Called whenever the title text
+     * or language changes (and once in init). An empty title falls back to the
+     * default bold typeface.
+     */
+    private void updateTitleTypeface() {
+        cachedTitleTypeface = Font.getBold(getContext(), getTitleText());
     }
 
     // ============================================================
@@ -283,29 +346,36 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
      * @param listener callback invoked when the user toggles the checkbox
      */
     public void setTitleCheckbox(boolean checked, @Nullable OnTitleCheckedChangeListener listener) {
+        boolean hadTitleCheckbox = titleCheckbox != null;
+        boolean stateChanged = !hadTitleCheckbox || titleCheckbox.isChecked() != checked;
+        this.onTitleCheckedChangeListener = listener;
+
+        if (hadTitleCheckbox && !stateChanged) {
+            if (expandAnimator == null) {
+                applyCollapsedVisibility();
+                requestLayout();
+                invalidate();
+            }
+            return;
+        }
+        if (hadTitleCheckbox && expandAnimator != null) {
+            cancelActiveTransition();
+        }
+
         if (titleCheckbox == null) {
             titleCheckbox = new Checkbox(getContext());
-            if (currentTheme != null) {
-                titleCheckbox.setTheme(currentTheme);
-            }
-            if (currentLanguage != null) {
-                titleCheckbox.setLanguage(currentLanguage);
-            }
             if (title != null) {
                 titleCheckbox.setLabel(title);
                 titleCheckbox.setLabelBold(true);
             }
             super.addView(titleCheckbox, 0);
             titleCheckbox.setOnCheckedChangeListener(isChecked -> {
-                applyCollapsedVisibility();
-                requestLayout();
-                invalidate();
+                animateExpand(isChecked);
                 if (onTitleCheckedChangeListener != null) {
                     onTitleCheckedChangeListener.onCheckedChange(isChecked);
                 }
             });
         }
-        this.onTitleCheckedChangeListener = listener;
         titleCheckbox.setChecked(checked);
         applyCollapsedVisibility();
         requestLayout();
@@ -314,6 +384,8 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
 
     /**
      * Removes the title-checkbox and reverts to text-only title.
+     * Removing the title-checkbox through inherited {@link #removeView(View)} or
+     * {@link #removeAllViews()} has the same cleanup behavior.
      */
     public void clearTitleCheckbox() {
         if (titleCheckbox != null) {
@@ -364,14 +436,25 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
      * tapping it opens a popup with this content.
      *
      * @param blocks list of content blocks, or null/empty to remove
+     * @throws IllegalArgumentException if blocks contains null
      */
     public void setPopupText(@Nullable List<PopupBlock> blocks) {
+        if (blocks != null) {
+            for (PopupBlock block : blocks) {
+                if (block == null) {
+                    throw new IllegalArgumentException("Popup blocks cannot contain null elements");
+                }
+            }
+        }
         if (blocks != null && blocks.isEmpty()) {
             this.popupBlocks = null;
         } else {
-            this.popupBlocks = blocks;
+            this.popupBlocks = blocks == null
+                    ? null
+                    : Collections.unmodifiableList(new ArrayList<>(blocks));
         }
         invalidate();
+        syncVisiblePopupBlocks();
     }
 
     /**
@@ -387,6 +470,7 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
                     new PopupBlock(null, infoText));
         }
         invalidate();
+        syncVisiblePopupBlocks();
     }
 
     /**
@@ -395,6 +479,34 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     @Nullable
     public List<PopupBlock> getPopupBlocks() {
         return popupBlocks;
+    }
+
+    @Nullable
+    private static Map<String, String> copyLocalizedMap(
+            @Nullable Map<String, String> source) {
+        return source == null
+                ? null
+                : Collections.unmodifiableMap(new LinkedHashMap<>(source));
+    }
+
+    @Nullable
+    private static String firstNonNull(Map<String, String> values) {
+        for (String value : values.values()) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private void syncVisiblePopupBlocks() {
+        if (popup == null || !popup.isShowing()) {
+            return;
+        }
+        popup.setBlocks(popupBlocks);
+        if (!hasPopupText()) {
+            popup.dismiss();
+        }
     }
 
     /**
@@ -452,9 +564,122 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
      */
     private void applyCollapsedVisibility() {
         boolean collapsed = isCollapsed();
-        for (View child : children) {
-            child.setVisibility(collapsed ? GONE : VISIBLE);
+        for (View child : getManagedChildrenSnapshot()) {
+            if (collapsed) {
+                collapsedChildVisibilities.putIfAbsent(child, child.getVisibility());
+                child.setVisibility(GONE);
+            } else {
+                Integer intendedVisibility = collapsedChildVisibilities.remove(child);
+                if (intendedVisibility != null) {
+                    child.setVisibility(intendedVisibility);
+                }
+            }
         }
+    }
+
+    /**
+     * Animates the section height between collapsed and expanded, matching the
+     * native vehicle settings AnimHeightView (200ms, DecelerateInterpolator).
+     * The bottom corner radius interpolates with the same progress so the
+     * corners round (collapsed) and straighten (expanded) in sync.
+     *
+     * <p>The first layout pass is rendered instantly (no animation) so the
+     * initial state does not animate on startup.
+     *
+     * @param expand true to expand, false to collapse
+     */
+    private void animateExpand(boolean expand) {
+        // No title-checkbox or nothing to animate: apply state immediately.
+        if (!hasTitleCheckbox()) {
+            requestLayout();
+            invalidate();
+            return;
+        }
+
+        int bottomMargin = includeBottomMargin ? SectionTheme.BOTTOM_MARGIN : 0;
+        int collapsedHeight = titleBarHeight + bottomMargin;
+        int expandedHeight = lastExpandedHeight;
+        if (expandedHeight <= collapsedHeight) {
+            // Content not measured yet (or empty): fall back to instant change.
+            applyCollapsedVisibility();
+            expandProgress = expand ? 1f : 0f;
+            requestLayout();
+            invalidate();
+            return;
+        }
+
+        // Skip the animation on the first show (#8) or when animations are
+        // disabled by tests: snap to the target state.
+        if (firstLayout) {
+            firstLayout = false;
+            animatedHeight = -1;
+            expandProgress = expand ? 1f : 0f;
+            applyCollapsedVisibility();
+            requestLayout();
+            invalidate();
+            return;
+        }
+
+        // Children are visible for the whole animation (they are clipped by the
+        // shrinking section). On collapse they go GONE at the end; on expand
+        // they are made VISIBLE up front.
+        if (expand) {
+            applyCollapsedVisibility();
+        } else {
+            for (View child : getManagedChildrenSnapshot()) {
+                collapsedChildVisibilities.putIfAbsent(child, child.getVisibility());
+                if (child.getVisibility() == GONE
+                        && collapsedChildVisibilities.get(child) != GONE) {
+                    child.setVisibility(VISIBLE);
+                }
+            }
+        }
+
+        int startHeight = expand ? collapsedHeight : expandedHeight;
+        int endHeight = expand ? expandedHeight : collapsedHeight;
+
+        final long generation = ++transitionGeneration;
+        if (expandAnimator != null && expandAnimator.isRunning()) {
+            // Continue from the current animated position for smooth re-toggling.
+            startHeight = animatedHeight >= 0 ? animatedHeight : startHeight;
+            expandAnimator.cancel();
+        }
+
+        animatedHeight = startHeight;
+        expandProgress = (float) (startHeight - collapsedHeight)
+                / (float) (expandedHeight - collapsedHeight);
+
+        expandAnimator = ValueAnimator.ofInt(startHeight, endHeight);
+        expandAnimator.setDuration(SectionTheme.EXPAND_ANIMATION_DURATION);
+        expandAnimator.setInterpolator(new DecelerateInterpolator());
+        expandAnimator.addUpdateListener(animation -> {
+            animatedHeight = (Integer) animation.getAnimatedValue();
+            expandProgress = (float) (animatedHeight - collapsedHeight)
+                    / (float) (expandedHeight - collapsedHeight);
+            requestLayout();
+        });
+        expandAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (generation != transitionGeneration) {
+                    return;
+                }
+                if (expandAnimator == animation) {
+                    expandAnimator = null;
+                }
+                animatedHeight = -1;
+                expandProgress = expand ? 1f : 0f;
+                if (!expand) {
+                    // Fully collapsed: hide content children.
+                    applyCollapsedVisibility();
+                }
+                setClipChildren(false);
+                requestLayout();
+                invalidate();
+            }
+        });
+        expandAnimator.start();
+        invalidate();
     }
 
     /**
@@ -472,6 +697,9 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         this.currentTheme = theme;
         updateColors();
         propagateTheme(theme);
+        if (popup != null && popup.isShowing()) {
+            popup.setTheme(theme);
+        }
         invalidate();
     }
 
@@ -498,11 +726,15 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
 
         this.currentLanguage = language;
         calculateTitleBarHeight();
+        updateTitleTypeface();
         requestLayout();
         invalidate();
 
         // Propagate language to all child views
         propagateLanguage(language);
+        if (popup != null && popup.isShowing()) {
+            popup.setLanguage(language);
+        }
     }
 
     /**
@@ -515,7 +747,7 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     }
 
     /**
-     * Propagates the theme to all child components.
+     * Applies the theme once to a snapshot of immediate themable children.
      *
      * @param theme the theme to propagate
      */
@@ -525,46 +757,15 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
             return;
         }
 
-        // Propagate theme to all child views recursively
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-
-            if (child instanceof IThemable) {
-                IThemable themable = (IThemable) child;
-
-                themable.setTheme(theme);
-                themable.propagateTheme(theme);
-            } else if (child instanceof ViewGroup) {
-                // Recursively propagate theme to ViewGroup children
-                propagateThemeToViewGroup((ViewGroup) child, theme);
+        for (View child : getChildrenSnapshot()) {
+            if (child.getParent() == this && child instanceof IThemable) {
+                ((IThemable) child).setTheme(theme);
             }
         }
     }
 
     /**
-     * Recursively propagates theme to all IThemable descendants within a ViewGroup.
-     *
-     * @param viewGroup the ViewGroup to traverse
-     * @param theme     the theme to propagate
-     */
-    private void propagateThemeToViewGroup(ViewGroup viewGroup, Theme theme) {
-        for (int i = 0; i < viewGroup.getChildCount(); i++) {
-            View child = viewGroup.getChildAt(i);
-
-            if (child instanceof IThemable) {
-                IThemable themable = (IThemable) child;
-
-                themable.setTheme(theme);
-                themable.propagateTheme(theme);
-            } else if (child instanceof ViewGroup) {
-                // Recursive call for nested ViewGroups
-                propagateThemeToViewGroup((ViewGroup) child, theme);
-            }
-        }
-    }
-
-    /**
-     * Propagates the language to all child components.
+     * Applies the language once to a snapshot of immediate localizable children.
      *
      * @param language the language to propagate
      */
@@ -574,41 +775,33 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
             return;
         }
 
-        // Propagate language to all child views recursively
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-
-            if (child instanceof ILocalizable) {
-                ILocalizable localizable = (ILocalizable) child;
-
-                localizable.setLanguage(language);
-                localizable.propagateLanguage(language);
-            } else if (child instanceof ViewGroup) {
-                // Recursively propagate language to ViewGroup children
-                propagateLanguageToViewGroup((ViewGroup) child, language);
+        for (View child : getChildrenSnapshot()) {
+            if (child.getParent() == this && child instanceof ILocalizable) {
+                ((ILocalizable) child).setLanguage(language);
             }
         }
     }
 
-    /**
-     * Recursively propagates language to all ILocalizable descendants within a ViewGroup.
-     *
-     * @param viewGroup the ViewGroup to traverse
-     * @param language  the language to propagate
-     */
-    private void propagateLanguageToViewGroup(ViewGroup viewGroup, Language language) {
-        for (int i = 0; i < viewGroup.getChildCount(); i++) {
-            View child = viewGroup.getChildAt(i);
+    private List<View> getChildrenSnapshot() {
+        List<View> children = new ArrayList<>(getChildCount());
+        for (int i = 0; i < getChildCount(); i++) {
+            children.add(getChildAt(i));
+        }
+        return children;
+    }
 
-            if (child instanceof ILocalizable) {
-                ILocalizable localizable = (ILocalizable) child;
-
-                localizable.setLanguage(language);
-                localizable.propagateLanguage(language);
-            } else if (child instanceof ViewGroup) {
-                // Recursive call for nested ViewGroups
-                propagateLanguageToViewGroup((ViewGroup) child, language);
-            }
+    private void applyCurrentState(View child) {
+        // Apply parent state only where the child has no explicit state yet.
+        // A child added via a typed adder (addRadio/addButton/...) is already
+        // configured with an explicit theme/language by its builder; the parent
+        // must not overwrite that. The signal is a null current state.
+        if (child.getParent() == this && currentTheme != null && child instanceof IThemable
+                && ((IThemable) child).getCurrentTheme() == null) {
+            ((IThemable) child).setTheme(currentTheme);
+        }
+        if (child.getParent() == this && currentLanguage != null && child instanceof ILocalizable
+                && ((ILocalizable) child).getCurrentLanguage() == null) {
+            ((ILocalizable) child).setLanguage(currentLanguage);
         }
     }
 
@@ -623,49 +816,50 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         // - 25px bottom spacing for visual balance
         // - 16px additional padding for multiline text support
         // Total: 32 + 25 + 25 + 16 = 98px
-        titleBarHeight = 98;
+        titleBarHeight = SectionTheme.TITLE_BAR_HEIGHT;
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int widthSize = MeasureSpec.getSize(widthMeasureSpec);
-        int widthMode = MeasureSpec.getMode(widthMeasureSpec);
-
         // Section uses fixed width
         int sectionWidth = compactWidth ? SectionTheme.COMPACT_SECTION_WIDTH : SectionTheme.SECTION_WIDTH;
 
         // Calculate title bar height
         calculateTitleBarHeight();
 
-        // Measure title-checkbox first if present (it's child index 0 but lives in the title bar)
+        // Measure title-checkbox first if present (it's child index 0 but lives
+        // in the title bar). Height is forced EXACTLY to the fixed track height
+        // so the checkbox does not depend on the label's bold-font metrics (which
+        // differ between the ASCII and Unicode bold typefaces) and stays vertically
+        // centered in the title bar regardless of the title language.
         if (titleCheckbox != null) {
             int tcWidthSpec = MeasureSpec.makeMeasureSpec(sectionWidth, MeasureSpec.AT_MOST);
-            int tcHeightSpec = MeasureSpec.makeMeasureSpec(titleBarHeight, MeasureSpec.AT_MOST);
+            int tcHeightSpec = MeasureSpec.makeMeasureSpec(
+                    SectionTheme.TITLE_CHECKBOX_HEIGHT, MeasureSpec.EXACTLY);
             titleCheckbox.measure(tcWidthSpec, tcHeightSpec);
-        }
-
-        // Collapsed mode: only title bar + bottom margin
-        if (isCollapsed()) {
-            int totalHeight = titleBarHeight + (includeBottomMargin ? SectionTheme.BOTTOM_MARGIN : 0);
-            setMeasuredDimension(
-                    resolveSize(sectionWidth + 2 * SectionTheme.HORIZONTAL_MARGIN, widthMeasureSpec),
-                    resolveSize(totalHeight, heightMeasureSpec));
-            return;
         }
 
         // Total height starts with title bar + content padding top (or explicit padding top)
         int topSpacing = paddingTop != null ? paddingTop : SectionTheme.CONTENT_PADDING_TOP;
-        int totalHeight = titleBarHeight + topSpacing;
+        int expandedHeight = titleBarHeight + topSpacing;
 
         // Content width = section width minus internal horizontal padding
-        int contentWidth = sectionWidth - 2 * SectionTheme.CONTENT_PADDING_HORIZONTAL;
+        int contentPaddingLeft = paddingLeft != null
+                ? paddingLeft : SectionTheme.CONTENT_PADDING_HORIZONTAL;
+        int contentPaddingRight = paddingRight != null
+                ? paddingRight : SectionTheme.CONTENT_PADDING_HORIZONTAL;
+        int contentWidth = sectionWidth - contentPaddingLeft - contentPaddingRight;
 
-        // Measure children
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-            if (child == titleCheckbox) continue;
-            if (child.getVisibility() == GONE)
+        // Always measure the full content so children are ready to be laid out
+        // at their expanded positions (the collapse animation clips the section
+        // down rather than remeasuring children each frame). GONE children are
+        // skipped (they contribute no height).
+        for (View child : getManagedChildrenSnapshot()) {
+            Integer intendedVisibility = collapsedChildVisibilities.get(child);
+            if (child.getVisibility() == GONE
+                    && (intendedVisibility == null || intendedVisibility == GONE)) {
                 continue;
+            }
 
             // Give children the content width (section width minus horizontal padding)
             int childWidthSpec = MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY);
@@ -674,9 +868,6 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
             // layoutParams.height is a concrete pixel value (not MATCH_PARENT
             // or WRAP_CONTENT), measure it at exactly that height. Otherwise
             // let the child wrap its content with an UNSPECIFIED height spec.
-            // This is required so a fixed-height child (e.g. the daemon-status
-            // diagnostic TextView with a 555px height) is measured at its
-            // requested height instead of its text-content height.
             int childHeightSpec;
             ViewGroup.LayoutParams childLp = child.getLayoutParams();
             if (childLp != null && childLp.height > 0) {
@@ -685,7 +876,14 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
                 childHeightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
             }
 
+            int visibility = child.getVisibility();
+            if (visibility == GONE) {
+                child.setVisibility(VISIBLE);
+            }
             child.measure(childWidthSpec, childHeightSpec);
+            if (visibility == GONE) {
+                child.setVisibility(GONE);
+            }
 
             // Add child height plus margins (if layout params have margins)
             int childHeight = child.getMeasuredHeight();
@@ -694,20 +892,38 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
                 MarginLayoutParams lp = (MarginLayoutParams) params;
                 childHeight += lp.topMargin + lp.bottomMargin;
             }
-            totalHeight += childHeight;
+            expandedHeight += childHeight;
         }
 
         // Add content padding bottom (or explicit padding) + bottom margin (spacing after section)
         int bottomSpacing = paddingBottom != null
             ? paddingBottom
             : SectionTheme.CONTENT_PADDING_BOTTOM;
-        totalHeight += bottomSpacing + (includeBottomMargin ? SectionTheme.BOTTOM_MARGIN : 0);
+        expandedHeight += bottomSpacing + (includeBottomMargin ? SectionTheme.BOTTOM_MARGIN : 0);
+
+        // Collapsed height = title bar + bottom margin only.
+        int collapsedHeight = titleBarHeight
+                + (includeBottomMargin ? SectionTheme.BOTTOM_MARGIN : 0);
+        lastExpandedHeight = expandedHeight;
+
+        // Decide the reported height:
+        //   - animating: use the animator-driven height;
+        //   - collapsed (and not animating): title bar only;
+        //   - otherwise: full expanded height.
+        int reportedHeight;
+        if (animatedHeight >= 0) {
+            reportedHeight = animatedHeight;
+        } else if (isCollapsed()) {
+            reportedHeight = collapsedHeight;
+        } else {
+            reportedHeight = expandedHeight;
+        }
 
         // The measured width includes horizontal margins (so parent knows total space
         // needed)
         setMeasuredDimension(
                 resolveSize(sectionWidth + 2 * SectionTheme.HORIZONTAL_MARGIN, widthMeasureSpec),
-                resolveSize(totalHeight, heightMeasureSpec));
+                resolveSize(reportedHeight, heightMeasureSpec));
     }
 
     // ============================================================
@@ -718,6 +934,11 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         int sectionLeft = SectionTheme.HORIZONTAL_MARGIN;
 
+        // The first real layout completes the initial show: subsequent toggles
+        // may animate. (animateExpand also clears firstLayout, but a toggle may
+        // never happen if the section starts expanded.)
+        firstLayout = false;
+
         // Layout title-checkbox inside the title bar (vertically centered)
         if (titleCheckbox != null) {
             int tcWidth = titleCheckbox.getMeasuredWidth();
@@ -727,18 +948,24 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
             titleCheckbox.layout(tcLeft, tcTop, tcLeft + tcWidth, tcTop + tcHeight);
         }
 
-        // Collapsed: skip content children
-        if (isCollapsed()) {
+        // Skip content layout only when fully collapsed AND not animating. While
+        // animating (expandProgress > 0) children are laid out at their full
+        // expanded positions and clipped to the animated section height, so the
+        // collapse/expand motion reveals/hides them smoothly.
+        if (isCollapsed() && expandProgress <= 0f) {
             return;
         }
 
+        // Clip children to the section bounds during animation so content below
+        // the (shrinking) section bottom is not drawn outside the rounded rect.
+        setClipChildren(animatedHeight >= 0 || expandProgress < 1f);
+
         int topSpacing = paddingTop != null ? paddingTop : SectionTheme.CONTENT_PADDING_TOP;
         int currentTop = titleBarHeight + topSpacing;
-        int childLeft = sectionLeft + SectionTheme.CONTENT_PADDING_HORIZONTAL;
+        int childLeft = sectionLeft + (paddingLeft != null
+                ? paddingLeft : SectionTheme.CONTENT_PADDING_HORIZONTAL);
 
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-            if (child == titleCheckbox) continue;
+        for (View child : getManagedChildrenSnapshot()) {
             if (child.getVisibility() == GONE)
                 continue;
 
@@ -780,14 +1007,28 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         float sectionBottom = height - bottomMargin;
         float radius = SectionTheme.CORNER_RADIUS;
 
-        // Draw full section background with all corners rounded
+        // Draw section background. Corner radii depend on the collapse state:
+        //   - collapsed (expandProgress 0): all 4 corners rounded (matches the
+        //     native fragment_setting_module_title_full_bg: all corners 20dp);
+        //   - expanded (expandProgress 1): only the top corners rounded (matches
+        //     fragment_setting_module_title_bg: topLeft/topRight 20dp, bottom
+        //     square). The bottom radius interpolates with the expand animation
+        //     so the corners "straighten" as the section opens.
         backgroundPaint.setColor(SectionTheme.getBackground(currentTheme));
         sectionRect.set(sectionLeft, sectionTop, sectionRight, sectionBottom);
-        canvas.drawRoundRect(sectionRect, radius, radius, backgroundPaint);
+        float bottomRadius = radius * (1f - expandProgress);
+        bgRadii[0] = radius; bgRadii[1] = radius;   // top-left
+        bgRadii[2] = radius; bgRadii[3] = radius;   // top-right
+        bgRadii[4] = bottomRadius; bgRadii[5] = bottomRadius; // bottom-right
+        bgRadii[6] = bottomRadius; bgRadii[7] = bottomRadius; // bottom-left
+        backgroundPath.reset();
+        backgroundPath.addRoundRect(sectionRect, bgRadii, Path.Direction.CW);
+        canvas.drawPath(backgroundPath, backgroundPaint);
 
         // Draw title gradient overlay (only for dark themes)
         if (SectionTheme.hasTitleGradient(currentTheme)) {
-            drawTitleGradient(canvas, sectionLeft, sectionRight, sectionTop, radius);
+            drawTitleGradient(
+                    canvas, sectionLeft, sectionRight, sectionTop, radius, bottomRadius);
         }
 
         // Draw title text
@@ -804,7 +1045,7 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
             if (titleText.isEmpty()) {
                 trailingX = sectionLeft + SectionTheme.TITLE_MARGIN_START;
             } else {
-                titlePaint.setTypeface(Font.getBold(getContext(), titleText));
+                titlePaint.setTypeface(cachedTitleTypeface);
                 float titleX = sectionLeft + SectionTheme.TITLE_MARGIN_START;
                 float titleY = SectionTheme.TITLE_MARGIN_TOP + getTextVerticalOffset() + 4f;
                 titlePaint.setColor(SectionTheme.getTitleTextColor(currentTheme));
@@ -831,12 +1072,10 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         float left = trailingX + SectionTheme.INFO_ICON_GAP;
         float top = (titleBarHeight - size) / 2f;
 
-        int tint = SectionTheme.getInfoIconTint(currentTheme);
-        if (tint != 0) {
-            infoIconBitmapPaint.setColorFilter(new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN));
-        } else {
-            infoIconBitmapPaint.setColorFilter(null);
-        }
+        // Apply the cached tint filter (null when the theme has no info-icon tint).
+        // Lazily refresh if a theme was set without going through updateColors.
+        updateInfoIconFilter();
+        infoIconBitmapPaint.setColorFilter(cachedInfoIconFilter);
         canvas.drawBitmap(bitmap, left, top, infoIconBitmapPaint);
 
         float inflate = SectionTheme.INFO_ICON_HIT_INFLATE;
@@ -900,7 +1139,12 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
     }
 
     private void drawTitleGradient(
-            Canvas canvas, float sectionLeft, float sectionRight, float sectionTop, float radius) {
+            Canvas canvas,
+            float sectionLeft,
+            float sectionRight,
+            float sectionTop,
+            float radius,
+            float bottomRadius) {
         // Horizontal gradient: darker on the left, fading to section background on the
         // right
         int gradientStart = SectionTheme.getTitleGradientStart(currentTheme);
@@ -923,12 +1167,13 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         }
         titleGradientPaint.setShader(titleGradient);
 
-        // Draw gradient only in the title area with top rounded corners
+        // Match the section outline while collapsed. Without the bottom radii,
+        // the title gradient covers the rounded background with square corners.
         titleBarPath.reset();
         titleRadii[0] = radius; titleRadii[1] = radius;
         titleRadii[2] = radius; titleRadii[3] = radius;
-        titleRadii[4] = 0; titleRadii[5] = 0;
-        titleRadii[6] = 0; titleRadii[7] = 0;
+        titleRadii[4] = bottomRadius; titleRadii[5] = bottomRadius;
+        titleRadii[6] = bottomRadius; titleRadii[7] = bottomRadius;
         drawRectF.set(sectionLeft, sectionTop, sectionRight, gradientBottom);
         titleBarPath.addRoundRect(drawRectF, titleRadii, Path.Direction.CW);
         canvas.drawPath(titleBarPath, titleGradientPaint);
@@ -950,10 +1195,35 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         titleGradient = null;
         cachedGradientLeft = Float.NaN;
         cachedGradientRight = Float.NaN;
+
+        // Refresh the cached info-icon ColorFilter for this theme. A tint of 0
+        // (dark themes) clears the filter; otherwise one SRC_IN filter is built
+        // per tint value and reused across every draw frame.
+        updateInfoIconFilter();
+    }
+
+    /**
+     * Resolves the theme-driven info-icon tint and caches the matching
+     * PorterDuffColorFilter. Only recreates the filter when the tint value
+     * changes, so onDraw reuses a single instance. A tint of 0 clears the
+     * filter (dark themes draw the icon untinted).
+     */
+    private void updateInfoIconFilter() {
+        if (currentTheme == null) {
+            return;
+        }
+        int tint = SectionTheme.getInfoIconTint(currentTheme);
+        if (tint == cachedInfoIconTint) {
+            return;
+        }
+        cachedInfoIconTint = tint;
+        cachedInfoIconFilter = tint == 0
+                ? null
+                : new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN);
     }
 
     // ============================================================
-    // ADD COMPONENT API - typed methods only, NO generic add(View)
+    // ADD COMPONENT API
     // ============================================================
 
     /**
@@ -974,7 +1244,6 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         params.bottomMargin = bottom;
 
         addView(checkbox, params);
-        children.add(checkbox);
         return checkbox;
     }
 
@@ -996,7 +1265,6 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         params.bottomMargin = bottom;
 
         addView(radio, params);
-        children.add(radio);
         return radio;
     }
 
@@ -1018,7 +1286,6 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         params.bottomMargin = bottom;
 
         addView(button, params);
-        children.add(button);
         return button;
     }
 
@@ -1040,7 +1307,6 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         params.bottomMargin = bottom;
 
         addView(select, params);
-        children.add(select);
         return select;
     }
 
@@ -1062,16 +1328,16 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
         params.bottomMargin = bottom;
 
         addView(buttons, params);
-        children.add(buttons);
         return buttons;
     }
 
     /**
      * Returns the list of children added to this section.
+     * The snapshot follows direct-child order and excludes the title-checkbox service view.
      */
     @NonNull
     public List<View> getChildren() {
-        return new ArrayList<>(children);
+        return getManagedChildrenSnapshot();
     }
 
     /**
@@ -1080,7 +1346,11 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
      * @param top the top padding in pixels
      */
     public void setPaddingTop(Integer top) {
-        this.paddingTop = top;
+        if (!java.util.Objects.equals(this.paddingTop, top)) {
+            this.paddingTop = top;
+            requestLayout();
+            invalidate();
+        }
     }
 
     /**
@@ -1098,7 +1368,11 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
      * @param bottom the bottom padding in pixels
      */
     public void setPaddingBottom(Integer bottom) {
-        this.paddingBottom = bottom;
+        if (!java.util.Objects.equals(this.paddingBottom, bottom)) {
+            this.paddingBottom = bottom;
+            requestLayout();
+            invalidate();
+        }
     }
 
     /**
@@ -1140,32 +1414,90 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
 
     /**
      * Sets the section-level left padding.
-     * Section uses fixed horizontal padding, this method has no effect.
+     * Overrides the left content padding.
      *
-     * @param left the left padding (ignored)
+     * @param left the left padding in pixels, or null to use the theme default
      */
     public void setPaddingLeft(Integer left) {
-        // Section uses fixed horizontal padding
+        if (!java.util.Objects.equals(this.paddingLeft, left)) {
+            this.paddingLeft = left;
+            requestLayout();
+            invalidate();
+        }
     }
 
     /**
      * Sets the section-level right padding.
-     * Section uses fixed horizontal padding, this method has no effect.
+     * Overrides the right content padding.
      *
-     * @param right the right padding (ignored)
+     * @param right the right padding in pixels, or null to use the theme default
      */
     public void setPaddingRight(Integer right) {
-        // Section uses fixed horizontal padding
+        if (!java.util.Objects.equals(this.paddingRight, right)) {
+            this.paddingRight = right;
+            requestLayout();
+            invalidate();
+        }
+    }
+
+    private List<View> getManagedChildrenSnapshot() {
+        List<View> managedChildren = new ArrayList<>();
+        for (int index = 0; index < getChildCount(); index++) {
+            View child = getChildAt(index);
+            if (child != titleCheckbox) {
+                managedChildren.add(child);
+            }
+        }
+        return managedChildren;
+    }
+
+    @Override
+    public void onViewAdded(View child) {
+        super.onViewAdded(child);
+        applyCurrentState(child);
+        if (child.getParent() == this && child != titleCheckbox && isCollapsed()) {
+            collapsedChildVisibilities.put(child, child.getVisibility());
+            child.setVisibility(GONE);
+        }
+    }
+
+    @Override
+    public void onViewRemoved(View child) {
+        collapsedChildVisibilities.remove(child);
+        if (child == titleCheckbox) {
+            titleCheckbox.setOnCheckedChangeListener(null);
+            titleCheckbox = null;
+            onTitleCheckedChangeListener = null;
+            cancelActiveTransition();
+            applyCollapsedVisibility();
+            requestLayout();
+            invalidate();
+        }
+        super.onViewRemoved(child);
+    }
+
+    private void cancelActiveTransition() {
+        transitionGeneration++;
+        if (expandAnimator != null) {
+            expandAnimator.removeAllUpdateListeners();
+            expandAnimator.removeAllListeners();
+            expandAnimator.cancel();
+            expandAnimator = null;
+        }
+        animatedHeight = -1;
+        expandProgress = isCollapsed() ? 0f : 1f;
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
+        cancelActiveTransition();
+        applyCollapsedVisibility();
         // Cleanup gradient shader to prevent memory leak
         if (titleGradientPaint != null) {
             titleGradientPaint.setShader(null);
         }
         titleGradient = null;
+        super.onDetachedFromWindow();
     }
 
     // ============================================================
@@ -1309,6 +1641,10 @@ public class Section extends ViewGroup implements IThemable, ILocalizable {
          */
         @NonNull
         public Builder infoBlock(@Nullable java.util.Map<String, String> title, java.util.Map<String, String> text) {
+            if (infoText != null) {
+                infoText = null;
+                infoBlocks = null;
+            }
             if (infoBlocks == null) {
                 infoBlocks = new java.util.ArrayList<>();
             }

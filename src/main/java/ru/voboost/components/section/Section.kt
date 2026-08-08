@@ -1,198 +1,5 @@
 package ru.voboost.components.section
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.viewinterop.AndroidView
-import ru.voboost.components.i18n.Language
-import ru.voboost.components.theme.Theme
-
-/**
- * Data class for a single content block in the info popup.
- */
-data class SectionPopupBlock(
-    val title: Map<String, String>? = null,
-    val text: Map<String, String>,
-)
-
-/**
- * Section component for Jetpack Compose.
- *
- * A titled container with rounded corners that can contain child views.
- * Wraps the Java ViewGroup-based Section component.
- *
- * ## Usage Examples
- *
- * ### Option 1: Using the Section Compose Wrapper
- * ```kotlin
- * Section(
- *     title = mapOf("en" to "Settings", "ru" to "Настройки"),
- *     lang = Language.EN,
- *     theme = Theme.FREE_LIGHT
- * ) { section ->
- *     // Add child using extension functions (recommended)
- *     section.addRadio(
- *         buttons = listOf(...),
- *         selectedValue = "en",
- *         theme = theme,
- *         language = Language.EN
- *     ) { newValue -> /* handle change */ }
- *
- *     // Or add child directly
- *     val button = Button(context).apply { ... }
- *     section.addView(button)
- * }
- * ```
- *
- * ### Option 2: Using Panel.addSection() Extension (Recommended)
- * ```kotlin
- * panel.addSection(
- *     title = mapOf("en" to "Settings"),
- *     theme = Theme.FREE_LIGHT,
- *     language = Language.EN
- * ) { section ->
- *     section.addRadio(
- *         buttons = listOf(...),
- *         selectedValue = "en",
- *         theme = theme,
- *         language = Language.EN
- *     )
- * }
- * ```
- *
- * ### Option 3: Direct Java View Creation (for special cases)
- * ```kotlin
- * val section = ru.voboost.components.section.Section(context).apply {
- *     setTheme(theme)
- *     setLanguage(language)
- *     setTitle(title)
- * }
- * section.addView(childView)
- * ```
- *
- * ## Integration with Panel
- *
- * Section components are typically added to Panel containers:
- * ```kotlin
- * Panel(context).apply {
- *     setTheme(theme)
- *     setLanguage(language)
- *     // Panel has built-in ScrollView, all sections will be scrollable
- *     addSection(title = "Section 1", theme = theme, language = language) { ... }
- *     addSection(title = "Section 2", theme = theme, language = language) { ... }
- * }
- * ```
- *
- * ## Theme and Language Propagation
- *
- * Section automatically propagates theme and language to child components:
- * ```kotlin
- * Section(
- *     title = mapOf("en" to "Settings"),
- *     lang = Language.EN,
- *     theme = Theme.FREE_LIGHT
- * ) { section ->
- *     // Child components will receive theme and language from Section
- *     section.addRadio(
- *         buttons = listOf(...),
- *         selectedValue = "en",
- *         theme = Theme.FREE_LIGHT,
- *         language = Language.EN
- *     )
- * }
- * ```
- *
- * @param title Map of language code to localized title text
- * @param lang Language enum value for localization (default: EN)
- * @param theme Theme enum value
- * @param titleChecked Initial checked state for title-checkbox (null = disabled)
- * @param onTitleCheckedChange Callback when title-checkbox is toggled
- * @param infoText Single info text block (null = no info icon)
- * @param infoBlocks Multiple info text blocks (overrides infoText)
- * @param content Lambda that receives the Section ViewGroup to add child views
- */
-@Composable
-fun Section(
-    title: Map<String, String>,
-    lang: Language,
-    theme: Theme,
-    titleChecked: Boolean? = null,
-    onTitleCheckedChange: ((Boolean) -> Unit)? = null,
-    infoText: Map<String, String>? = null,
-    infoBlocks: List<SectionPopupBlock>? = null,
-    content: ((ru.voboost.components.section.Section) -> Unit)? = null,
-) {
-    AndroidView(
-        factory = { context ->
-            ru.voboost.components.section.Section(context).apply {
-                setTheme(theme)
-                setLanguage(lang)
-                setTitle(title)
-                if (infoText != null) {
-                    setPopupText(infoText)
-                } else if (infoBlocks != null) {
-                    val blocks =
-                        infoBlocks.map { block ->
-                            ru.voboost.components.section.Section.PopupBlock(
-                                block.title,
-                                block.text,
-                            )
-                        }
-                    setPopupText(blocks)
-                }
-                if (titleChecked != null) {
-                    setTitleCheckbox(
-                        titleChecked,
-                        if (onTitleCheckedChange != null) {
-                            {
-                                onTitleCheckedChange(it)
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
-                content?.invoke(this)
-            }
-        },
-        update = { sectionView ->
-            sectionView.setTheme(theme)
-            sectionView.setLanguage(lang)
-            sectionView.setTitle(title)
-            if (infoText != null) {
-                sectionView.setPopupText(infoText)
-            } else if (infoBlocks != null) {
-                val blocks =
-                    infoBlocks.map { block ->
-                        ru.voboost.components.section.Section.PopupBlock(
-                            block.title,
-                            block.text,
-                        )
-                    }
-                sectionView.setPopupText(blocks)
-            } else {
-                sectionView.clearPopupText()
-            }
-            if (titleChecked != null) {
-                if (!sectionView.hasTitleCheckbox()) {
-                    sectionView.setTitleCheckbox(
-                        titleChecked,
-                        if (onTitleCheckedChange != null) {
-                            {
-                                onTitleCheckedChange(it)
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                } else if (sectionView.isTitleChecked() != titleChecked) {
-                    sectionView.setTitleCheckbox(titleChecked)
-                }
-            } else if (sectionView.hasTitleCheckbox()) {
-                sectionView.clearTitleCheckbox()
-            }
-        },
-    )
-}
-
 // ============================================================
 // EXTENSION FUNCTIONS FOR SECTION
 // ============================================================
@@ -249,6 +56,7 @@ fun ru.voboost.components.section.Section.addButton(
     theme: ru.voboost.components.theme.Theme,
     language: ru.voboost.components.i18n.Language,
     description: Map<String, String>? = null,
+    boldText: Boolean = false,
     marginLeft: Int? = null,
     marginTop: Int? = null,
     marginRight: Int? = null,
@@ -266,6 +74,7 @@ fun ru.voboost.components.section.Section.addButton(
     if (description != null) {
         builder.description(description)
     }
+    builder.boldText(boldText)
     if (marginLeft != null || marginTop != null || marginRight != null || marginBottom != null) {
         builder.margin(marginLeft ?: 0, marginTop ?: 0, marginRight ?: 0, marginBottom ?: 0)
     }
@@ -396,4 +205,232 @@ fun ru.voboost.components.section.Section.addButtons(
         builder.onValueChange { onValueChange(it) }
     }
     return addButtons(builder.build())
+}
+
+// ============================================================
+// RECEIVER-LAMBDA DSL EXTENSIONS (Layer 2 — Kotlin ergonomics)
+//
+// These overloads wrap the Java Builder (Layer 1) so Kotlin callers never
+// write .create()/.build() explicitly. The receiver-lambda `config` runs
+// against the Builder, so optional properties are set as Builder method
+// calls (description(map), margin(l, t, r, b), onClick { }).
+// The existing param-based overloads above remain for compatibility.
+// ============================================================
+
+/**
+ * Adds a [Button] to this Section via a receiver-lambda DSL over [Button.Builder].
+ *
+ * Required params are passed directly; everything else is configured inside [config]
+ * by calling Builder methods on `this`.
+ *
+ * Before (Java Builder):
+ * ```kotlin
+ * val button = addButton(
+ *     Button.create(context, Theme.FREE_DARK, Language.EN, "Confirm", ButtonStyle.PRIMARY)
+ *         .description(descMap)
+ *         .margin(0, 10, 0, 10)
+ *         .onClick { }
+ *         .build(),
+ * )
+ * ```
+ *
+ * After (Kotlin DSL):
+ * ```kotlin
+ * val button = addButton(Theme.FREE_DARK, Language.EN, "Confirm", ButtonStyle.PRIMARY) {
+ *     description(descMap)
+ *     margin(0, 10, 0, 10)
+ *     onClick { }
+ * }
+ * ```
+ *
+ * @param theme Required theme.
+ * @param language Required language.
+ * @param text Required button text.
+ * @param style Required button style.
+ * @param config Optional receiver-lambda applied to [Button.Builder] before build.
+ * @return The built and added [Button].
+ */
+fun ru.voboost.components.section.Section.addButton(
+    theme: ru.voboost.components.theme.Theme,
+    language: ru.voboost.components.i18n.Language,
+    text: String,
+    style: ru.voboost.components.button.ButtonStyle,
+    config: ru.voboost.components.button.Button.Builder.() -> Unit = {},
+): ru.voboost.components.button.Button {
+    val builder =
+        ru.voboost.components.button.Button.create(context, theme, language, text, style)
+    builder.apply(config)
+    val result = builder.build()
+    return addButton(result)
+}
+
+/**
+ * Adds a [Radio] to this Section via a receiver-lambda DSL over [Radio.Builder].
+ *
+ * Before (Java Builder):
+ * ```kotlin
+ * val radio = addRadio(
+ *     Radio.create(context, Theme.FREE_DARK, Language.EN, buttons, "a")
+ *         .title(titleMap)
+ *         .margin(0, 10, 0, 10)
+ *         .build(),
+ * )
+ * ```
+ *
+ * After (Kotlin DSL):
+ * ```kotlin
+ * val radio = addRadio(Theme.FREE_DARK, Language.EN, buttons, "a") {
+ *     title(titleMap)
+ *     margin(0, 10, 0, 10)
+ * }
+ * ```
+ *
+ * @param theme Required theme.
+ * @param language Required language.
+ * @param buttons Required radio button list.
+ * @param selectedValue Required initially selected value.
+ * @param config Optional receiver-lambda applied to [Radio.Builder] before build.
+ * @return The built and added [Radio].
+ */
+fun ru.voboost.components.section.Section.addRadio(
+    theme: ru.voboost.components.theme.Theme,
+    language: ru.voboost.components.i18n.Language,
+    buttons: List<ru.voboost.components.radio.RadioButton>,
+    selectedValue: String,
+    config: ru.voboost.components.radio.Radio.Builder.() -> Unit = {},
+): ru.voboost.components.radio.Radio {
+    val builder =
+        ru.voboost.components.radio.Radio.create(context, theme, language, buttons, selectedValue)
+    builder.apply(config)
+    val result = builder.build()
+    return addRadio(result)
+}
+
+/**
+ * Adds a [Checkbox] to this Section via a receiver-lambda DSL over [Checkbox.Builder].
+ *
+ * Before (Java Builder):
+ * ```kotlin
+ * val checkbox = addCheckbox(
+ *     Checkbox.create(context, Theme.FREE_DARK, Language.EN, true)
+ *         .label(labelMap)
+ *         .margin(0, 10, 0, 10)
+ *         .build(),
+ * )
+ * ```
+ *
+ * After (Kotlin DSL):
+ * ```kotlin
+ * val checkbox = addCheckbox(Theme.FREE_DARK, Language.EN, true) {
+ *     label(labelMap)
+ *     margin(0, 10, 0, 10)
+ * }
+ * ```
+ *
+ * @param theme Required theme.
+ * @param language Required language.
+ * @param checked Required initial checked state.
+ * @param config Optional receiver-lambda applied to [Checkbox.Builder] before build.
+ * @return The built and added [Checkbox].
+ */
+fun ru.voboost.components.section.Section.addCheckbox(
+    theme: ru.voboost.components.theme.Theme,
+    language: ru.voboost.components.i18n.Language,
+    checked: Boolean,
+    config: ru.voboost.components.checkbox.Checkbox.Builder.() -> Unit = {},
+): ru.voboost.components.checkbox.Checkbox {
+    val builder = ru.voboost.components.checkbox.Checkbox.create(context, theme, language, checked)
+    builder.apply(config)
+    val result = builder.build()
+    return addCheckbox(result)
+}
+
+/**
+ * Adds a [Select] to this Section via a receiver-lambda DSL over [Select.Builder].
+ *
+ * Before (Java Builder):
+ * ```kotlin
+ * val select = addSelect(
+ *     Select.create(context, Theme.FREE_DARK, Language.EN, options, "a")
+ *         .title(titleMap)
+ *         .margin(0, 10, 0, 10)
+ *         .build(),
+ * )
+ * ```
+ *
+ * After (Kotlin DSL):
+ * ```kotlin
+ * val select = addSelect(Theme.FREE_DARK, Language.EN, options, "a") {
+ *     title(titleMap)
+ *     margin(0, 10, 0, 10)
+ * }
+ * ```
+ *
+ * @param theme Required theme.
+ * @param language Required language.
+ * @param options Required option list.
+ * @param selectedValue Required initially selected value.
+ * @param config Optional receiver-lambda applied to [Select.Builder] before build.
+ * @return The built and added [Select].
+ */
+fun ru.voboost.components.section.Section.addSelect(
+    theme: ru.voboost.components.theme.Theme,
+    language: ru.voboost.components.i18n.Language,
+    options: List<ru.voboost.components.select.SelectOption>,
+    selectedValue: String,
+    config: ru.voboost.components.select.Select.Builder.() -> Unit = {},
+): ru.voboost.components.select.Select {
+    val builder =
+        ru.voboost.components.select.Select.create(context, theme, language, options, selectedValue)
+    builder.apply(config)
+    val result = builder.build()
+    return addSelect(result)
+}
+
+/**
+ * Adds a [Buttons] group to this Section via a receiver-lambda DSL over [Buttons.Builder].
+ *
+ * Before (Java Builder):
+ * ```kotlin
+ * val buttons = addButtons(
+ *     Buttons.create(context, Theme.FREE_DARK, Language.EN, configs, "a")
+ *         .title(titleMap)
+ *         .margin(0, 10, 0, 10)
+ *         .build(),
+ * )
+ * ```
+ *
+ * After (Kotlin DSL):
+ * ```kotlin
+ * val buttons = addButtons(Theme.FREE_DARK, Language.EN, configs, "a") {
+ *     title(titleMap)
+ *     margin(0, 10, 0, 10)
+ * }
+ * ```
+ *
+ * @param theme Required theme.
+ * @param language Required language.
+ * @param buttons Required button config list.
+ * @param selectedValue Required initially selected value.
+ * @param config Optional receiver-lambda applied to [Buttons.Builder] before build.
+ * @return The built and added [Buttons].
+ */
+fun ru.voboost.components.section.Section.addButtons(
+    theme: ru.voboost.components.theme.Theme,
+    language: ru.voboost.components.i18n.Language,
+    buttons: List<ru.voboost.components.buttons.ButtonConfig>,
+    selectedValue: String,
+    config: ru.voboost.components.buttons.Buttons.Builder.() -> Unit = {},
+): ru.voboost.components.buttons.Buttons {
+    val builder =
+        ru.voboost.components.buttons.Buttons.create(
+            context,
+            theme,
+            language,
+            buttons,
+            selectedValue,
+        )
+    builder.apply(config)
+    val result = builder.build()
+    return addButtons(result)
 }

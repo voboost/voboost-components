@@ -2,7 +2,10 @@ package ru.voboost.components.section;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -77,23 +80,25 @@ class SectionPopup {
         if (theme == null) throw new IllegalArgumentException("Theme cannot be null");
         this.theme = theme;
         this.popup.setTheme(theme);
-        contentBuilt = false;
+        invalidateContent();
     }
 
     void setLanguage(Language language) {
         if (language == null) throw new IllegalArgumentException("Language cannot be null");
         this.language = language;
-        contentBuilt = false;
+        invalidateContent();
     }
 
     void setTitle(@Nullable Map<String, String> title) {
-        this.title = title;
-        contentBuilt = false;
+        this.title = copyLocalizedMap(title);
+        invalidateContent();
     }
 
     void setBlocks(@Nullable List<Section.PopupBlock> blocks) {
-        this.blocks = blocks;
-        contentBuilt = false;
+        this.blocks = blocks == null
+                ? null
+                : Collections.unmodifiableList(new ArrayList<>(blocks));
+        invalidateContent();
     }
 
     void show() {
@@ -225,9 +230,34 @@ class SectionPopup {
         if (map == null || map.isEmpty()) return "";
         String code = language != null ? language.getCode() : null;
         String value = code != null ? map.get(code) : null;
-        if (value == null) value = map.get("en");
-        if (value == null) value = map.values().iterator().next();
+        if (value == null) value = firstNonNull(map);
         return value != null ? value : "";
+    }
+
+    private void invalidateContent() {
+        contentBuilt = false;
+        if (popup.isShowing() && theme != null && language != null) {
+            buildContent();
+            contentBuilt = true;
+        }
+    }
+
+    @Nullable
+    private static Map<String, String> copyLocalizedMap(
+            @Nullable Map<String, String> source) {
+        return source == null
+                ? null
+                : Collections.unmodifiableMap(new LinkedHashMap<>(source));
+    }
+
+    @Nullable
+    private static String firstNonNull(Map<String, String> values) {
+        for (String value : values.values()) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private int getHeaderTextColor() {
