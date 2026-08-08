@@ -8,13 +8,13 @@ import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
 
 /**
- * Visual regression tests for Theme component.
+ * Theme has no rendering of its own — it is an enum consumed by other components.
  *
- * Note: Theme is an enum, so visual tests are limited.
- * This test class exists for BEM architecture compliance.
- *
- * Theme values are used by other components which have
- * their own visual tests.
+ * <p>This class is an EXPLICIT non-rendering exemption: it intentionally does not call
+ * {@code captureRoboImage} because {@link Theme} produces no pixels. The enum values,
+ * count, and non-empty string representations are asserted here so the visual components
+ * that depend on them have a stable contract. Each themable component owns its own
+ * Roborazzi capture suite under its own {@code *TestVisual} class.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {33})

@@ -1,5 +1,8 @@
 # Theme
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | **Theme** | [Language](../i18n/Language.md)
+**English** | [Русский](Theme.ru.md)
+
 Shared theme enum for all Voboost components.
 
 ## File
@@ -68,6 +71,8 @@ Java enum (not Kotlin) because:
 2. Works seamlessly in Kotlin
 3. No conversion needed between layers
 
+Consuming projects (like voboost-config) should use this shared `Theme` enum instead of defining their own, since voboost-components is a standalone library that can be used outside the voboost infrastructure.
+
 ## Best Practices
 
 1. **Prefer enum constants** over `fromValue()` when possible
@@ -101,10 +106,12 @@ Components that support theme switching implement `IThemable`:
 ```java
 public interface IThemable {
     void setTheme(Theme theme);           // Set theme for this component
+    Theme getCurrentTheme();              // Current theme, or null if unset
     void propagateTheme(Theme theme);      // Propagate to children
 }
 ```
 
 **Implementation patterns:**
-- **Container components** (Screen, Panel, Section, Tabs): Override `propagateTheme()` to recursively call `setTheme()` on children
-- **Leaf components** (Button, Checkbox, Text, Radio, Select): Implement `propagateTheme()` as empty method (no children)
+- **Container components** (Screen, Panel, Section, Tabs): snapshot immediate `IThemable` children and call each `setTheme()` once; child setters own deeper propagation
+- **Leaf components** (Button, Checkbox, Text, Radio, Select): Implement `propagateTheme()` as empty (Text, Toast) or delegate to primitive via `primitive.setTheme()` (Button, Checkbox, Radio, Select); Hint forwards to its own `setTheme`
+- **Theme-aware non-IThemable** (Dialog, Popup): expose `setTheme(Theme)`/`getCurrentTheme()` but do NOT implement `IThemable`. They are overlay containers (not custom Views with children to propagate to), so implementing the interface is intentionally skipped.
