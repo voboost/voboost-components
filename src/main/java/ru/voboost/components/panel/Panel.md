@@ -1,20 +1,26 @@
 # Panel Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | **Panel** | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Panel.ru.md)
+
 ## Architecture
 
-- **[Panel.java](Panel.java)** — Java ViewGroup: invisible container for Section components
-- **[Panel.kt](Panel.kt)** — Kotlin Compose wrapper
+- **[Panel.java](Panel.java)** — Java ViewGroup: vertical `LinearLayout` container for Section components
+- **[Panel.compose.kt](Panel.compose.kt)** — Kotlin Compose wrapper
+- **[Panel.kt](Panel.kt)** — Kotlin DSL extensions (`addSection`)
 
-Invisible container for grouping Section components with support for panel transition animations.
+Java handles all logic. Kotlin wrapper only bridges to Compose.
 
 ## Purpose
 
 Panel is a **transparent container** designed to:
-- Group one or more `Section` components
-- Enable smooth panel transitions in `Screen` component (via `Screen.setActivePanel()`)
-- Provide automatic scrolling when content exceeds panel dimensions
 
-**Important:** Panel has no visual styling (all styles are 0 or TRANSPARENT) because all visual presentation is handled by child `Section` components.
+- Group one or more `Section` components vertically
+- Enable smooth panel transitions in `Screen` via `Screen.setActivePanel()`
+- Apply compact mode (top padding) and optional background image for compact layouts
+- Propagate theme and language to child components
+
+**Scrolling:** Panel does **not** provide scrolling. Vertical scrolling is the responsibility of the surrounding `ScreenView` in `Screen`.
 
 ## Usage
 
@@ -26,22 +32,66 @@ Panel panel = new Panel(context);
 panel.setTheme(Theme.FREE_LIGHT);
 
 Section section = new Section(context);
-section.setTitle(DemoContent.getSectionTitle("language"));
+section.setTitle(titleMap);
 section.addView(radio);
-panel.addView(section);  // Automatically in ScrollView
+panel.addView(section);
 
-// Complex case (multiple Sections with scrolling)
+// Complex case (multiple Sections)
 Panel panel = new Panel(context);
 for (int i = 0; i < sectionCount; i++) {
     Section section = new Section(context);
-    section.setTitle(DemoContent.getClimateSectionTitle(i));
+    section.setTitle(titleMap);
     section.addView(radio);
-    panel.addView(section);  // All sections in built-in ScrollView
+    panel.addView(section);
 }
-// DO NOT create your own ScrollView — Panel has one!
+// Place the Panel inside a ScreenView; scrolling is handled by ScreenView, not Panel.
 ```
 
-### Kotlin
+### Java Builder (preferred for new Java code)
+
+`Panel.create(...)` returns a single-use `Builder`. Sections are validated (non-null,
+identity-unique, no foreign parent) **before** any attach, so a failed build never leaves a
+partially attached prefix. The supplied `List` is snapshotted and never mutated. The built
+Panel is unattached; `Screen` owns the attach.
+
+```java
+Panel panel = Panel.create(context, Theme.FREE_LIGHT, Language.EN)
+        .compact(true)
+        .image(backgroundBitmap)
+        .sections(sections)   // snapshots the list; or use addSection(...) per child
+        .build();
+// panel is configured and unattached; Screen takes ownership via setPanels(...).
+```
+
+A second `build()` on the same Builder throws `IllegalStateException`.
+
+### Kotlin (recommended — DSL)
+
+The receiver-lambda extension `addSection(theme, language, title) { }` defined in `Panel.kt`
+wraps the Java `Section.Builder` so Kotlin callers never write `.create()`/`.build()`. The
+lambda runs against `Section.Builder`, so optional properties are set as Builder method calls
+(`titleCheckbox(true)`, `infoText(map)`). Inside the built Section, add children with the
+Section DSL overloads (`addButton(...) { }`, `addRadio(...) { }`, ...).
+
+```kotlin
+val panel = Panel(context).apply { setTheme(Theme.FREE_LIGHT) }
+
+panel.addSection(Theme.FREE_DARK, Language.EN, mapOf("en" to "Settings")) {
+    titleCheckbox(true)
+    addRadio(Theme.FREE_DARK, Language.EN, buttons, "en") { /* ... */ }
+}
+```
+
+For standalone construction, use the `panel()` factory from `PanelFactory.kt`:
+
+```kotlin
+val panel = panel(context, Theme.FREE_DARK, Language.EN) {
+    compact(true)
+    addSection(section)
+}
+```
+
+### Kotlin (View API)
 
 ```kotlin
 val panel = Panel(context).apply {
@@ -53,130 +103,129 @@ val panel = Panel(context).apply {
 ### Compose
 
 ```kotlin
-Panel(theme = Theme.FREE_LIGHT, lang = Language.EN)
+Panel(theme = Theme.FREE_LIGHT, language = Language.EN)
 ```
 
 ## API
 
-### Java
+### Java Custom View
 
 ```java
 // Theme
-void setTheme(Theme theme)
+void setTheme(Theme theme)                 // throws if null
 Theme getCurrentTheme()
 
 // Language
-void setLanguage(Language language)
+void setLanguage(Language language)        // throws if null
 Language getCurrentLanguage()
 
 // Propagation (to child components)
 void propagateTheme(Theme theme)
 void propagateLanguage(Language language)
+
+// Background image (compact mode) — drawn behind transparent gaps between Sections
+Bitmap getImage()
+void setImage(Bitmap image)
+int getImageWidth()                         // px, PanelTheme.IMAGE_WIDTH
+int getImageMarginRight()                   // px, negative = extends beyond edge
+
+// Compact mode — applies COMPACT_TOP_MARGIN as top padding, PADDING_BOTTOM as bottom padding
+boolean isCompact()
+void setCompact(boolean compact)
 ```
+
+`addView`, `removeView`, `removeViewAt` are overridden to call `updateChildMargins()` after the
+super call; `removeAllViews` is overridden without it. `updateChildMargins()` sets the
+`includeBottomMargin` flag on Section children so that only the last Section omits its bottom
+margin (Panel.java:82-119).
 
 ### Compose Wrapper
 
 ```kotlin
 @Composable
-fun Panel(theme: Theme, lang: Language = Language.EN)
+fun Panel(theme: Theme, language: Language = Language.EN)
+```
+
+Kotlin extensions (Panel.kt):
+
+```kotlin
+// DSL (recommended): build a Section via Section.Builder, apply config, add to Panel
+fun Panel.addSection(
+    theme: Theme,
+    language: Language,
+    title: Map<String, String>? = null,
+    config: Section.Builder.() -> Unit = {}
+): Section
+
+// DSL: create, configure and add a Section in one call
+fun Panel.addSection(
+    title: Map<String, String>,
+    theme: Theme,
+    language: Language,
+    content: Section.() -> Unit
+): Section
+
+// Add a pre-configured Section
+fun Panel.addSection(section: Section): Section
 ```
 
 ## Implementation Details
 
 ### Container Architecture
 
-Panel extends `FrameLayout` and contains:
-- Built-in `ScrollView` for automatic vertical scrolling
-- Internal `LinearLayout` (contentLayout) as the ScrollView's only child
-- All child views added via `addView()` are automatically placed in contentLayout
-- Panel has no visual styling (all TRANSPARENT by design)
-
-### Usage Patterns
-
-**Simple case** (single Section):
-```java
-Panel panel = new Panel(context);
-panel.setTheme(Theme.FREE_LIGHT);
-Section section = new Section(context);
-section.setTitle(title);
-section.addView(radio);
-panel.addView(section);  // Automatically in ScrollView
-```
-
-**Complex case** (multiple Sections with scrolling):
-```java
-Panel panel = new Panel(context);
-for (int i = 0; i < sectionCount; i++) {
-    Section section = new Section(context);
-    section.setTitle(title);
-    section.addView(radio);
-    panel.addView(section);  // All sections in built-in ScrollView
-}
-// DO NOT create your own ScrollView — Panel has one!
-```
-
-### Important Notes
-
-- **NEVER create your own ScrollView** when using Panel — Panel has a built-in ScrollView
-- Add child views (Section, etc.) directly to Panel via `addView()`
-- Panel automatically handles scrolling when content exceeds available space
-- Panel is transparent — all visual styling is in child Section components
+- Panel extends `LinearLayout` (orientation `VERTICAL`) — Panel.java:19, 77
+- Children are added directly to the Panel; there is no intermediate container
+- Panel has no visual styling — background and border colors are `TRANSPARENT`
+- Scrolling is provided by the surrounding `ScreenView` in `Screen`, not by Panel
 
 ### Panel Transitions
 
 Panel is designed to work with `Screen.setActivePanel()` for animated transitions:
+
 - Transition duration: 300ms (defined in `ScreenTheme.PANEL_TRANSITION_DURATION`)
 - Animation uses `translationY` for smooth slide up/down effects
 - Old panel slides out while new panel slides in simultaneously
 
 ### Theme and Language Propagation
 
-Panel automatically propagates theme and language to all child views that implement `IThemable` and `ILocalizable` interfaces (Section, Radio, Button, etc.).
+Panel applies each setter once to a snapshot of its immediate children that implement `IThemable`
+or `ILocalizable`. Each child setter owns deeper propagation; a plain `ViewGroup` wrapper stops it.
+A child added after Panel state is set immediately inherits every current non-null state once.
 
 ### Visual Styling
 
 Panel intentionally has no visual styling:
-- All theme values are 0 or TRANSPARENT (this is correct!)
-- All visual presentation is handled by child `Section` components
-- This allows Section components to maintain their own styling without interference
+
+- `CORNER_RADIUS`, `PADDING`, `ELEVATION`, `BORDER_WIDTH` are 0
+- All background and border colors are `TRANSPARENT` (PanelTheme.java:66-99)
+- Visual presentation is handled by child `Section` components
+
+Panel **does** define nonzero layout constants used by compact mode and the background image
+(see Dimensions).
+
+## Dimensions
+
+All sizes in **pixels** (automotive requirement). Constants in `PanelTheme`.
+
+| Property | Value |
+|----------|-------|
+| Background image width | 800px |
+| Background image right margin | -30px (extends beyond edge) |
+| Compact top margin | 50px (applied as top padding in compact mode) |
+| Bottom padding | 25px (space after the last section) |
+
+Colors defined in [PanelTheme.java](PanelTheme.java).
 
 ## File Structure
 
 ```
 panel/
 ├── Panel.java           # Core implementation
-├── Panel.kt             # Compose wrapper
-├── PanelTheme.java      # Theme colors
-├── Panel.md             # This doc
-└── Panel.test/          # Tests
-```
-
-
-### Panel Transitions
-
-Panel is designed to work with `Screen.setActivePanel()` for animated transitions:
-- Transition duration: 300ms (defined in `ScreenTheme.PANEL_TRANSITION_DURATION`)
-- Animation uses `translationY` for smooth slide up/down effects
-- Old panel slides out while new panel slides in simultaneously
-
-### Theme and Language Propagation
-
-Panel automatically propagates theme and language to all child views that implement `IThemable` and `ILocalizable` interfaces (Section, Radio, Button, etc.).
-
-### Visual Styling
-
-Panel intentionally has no visual styling:
-- All theme values are 0 or TRANSPARENT (this is correct!)
-- All visual presentation is handled by child `Section` components
-- This allows Section components to maintain their own styling without interference
-
-## File Structure
-
-```
-panel/
-├── Panel.java           # Core implementation
-├── Panel.kt             # Compose wrapper
-├── PanelTheme.java      # Theme colors
-├── Panel.md             # This doc
-└── Panel.test/          # Tests
+├── Panel.compose.kt     # Compose wrapper
+├── Panel.kt             # addSection extensions (DSL)
+├── PanelTheme.java      # Theme colors and dimensions
+├── Panel.md             # This doc (English)
+├── Panel.ru.md          # Russian translation
+├── Panel.test/          # Tests
+└── Panel.screenshots/   # Reference images
 ```

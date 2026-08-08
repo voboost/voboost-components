@@ -105,6 +105,115 @@ public class PanelTestUnit {
     }
 
     @Test
+    public void testCurrentStateAppliedOnceWhenChildAddedLater() {
+        panel.setTheme(Theme.DREAMER_DARK);
+        panel.setLanguage(Language.RU);
+        CountingStateView child = new CountingStateView(context);
+
+        panel.addView(child);
+
+        assertEquals(1, child.themeCalls);
+        assertEquals(1, child.languageCalls);
+    }
+
+    @Test
+    public void testSetterUsesSnapshotWhenChildAddsSiblingReentrantly() {
+        CountingStateView added = new CountingStateView(context);
+        CountingStateView first = new CountingStateView(context) {
+            @Override
+            public void setTheme(Theme theme) {
+                super.setTheme(theme);
+                if (added.getParent() == null) {
+                    panel.addView(added);
+                }
+            }
+        };
+        panel.addView(first);
+
+        panel.setTheme(Theme.FREE_LIGHT);
+
+        assertEquals(1, first.themeCalls);
+        assertEquals(1, added.themeCalls);
+    }
+
+    @Test
+    public void testThemeSnapshotSkipsChildRemovedReentrantly() {
+        CountingStateView removed = new CountingStateView(context);
+        CountingStateView first = new CountingStateView(context) {
+            @Override
+            public void setTheme(Theme theme) {
+                super.setTheme(theme);
+                panel.removeView(removed);
+            }
+        };
+        panel.addView(first);
+        panel.addView(removed);
+
+        panel.setTheme(Theme.FREE_LIGHT);
+
+        assertEquals(1, first.themeCalls);
+        assertEquals(0, removed.themeCalls);
+    }
+
+    @Test
+    public void testLanguageSnapshotSkipsChildReparentedReentrantly() {
+        LinearLayout newParent = new LinearLayout(context);
+        CountingStateView moved = new CountingStateView(context);
+        CountingStateView first = new CountingStateView(context) {
+            @Override
+            public void setLanguage(Language language) {
+                super.setLanguage(language);
+                panel.removeView(moved);
+                newParent.addView(moved);
+            }
+        };
+        panel.addView(first);
+        panel.addView(moved);
+
+        panel.setLanguage(Language.EN);
+
+        assertEquals(1, first.languageCalls);
+        assertEquals(0, moved.languageCalls);
+        assertSame(newParent, moved.getParent());
+    }
+
+    @Test
+    public void testNonInterfaceWrapperStopsPropagation() {
+        LinearLayout wrapper = new LinearLayout(context);
+        CountingStateView nested = new CountingStateView(context);
+        wrapper.addView(nested);
+        panel.addView(wrapper);
+
+        panel.setTheme(Theme.FREE_LIGHT);
+        panel.setLanguage(Language.EN);
+
+        assertEquals(0, nested.themeCalls);
+        assertEquals(0, nested.languageCalls);
+    }
+
+    @Test
+    public void testNestedContainersReceiveOneCallPerExplicitSetter() {
+        CountingSection outer = new CountingSection(context);
+        CountingSection inner = new CountingSection(context);
+        CountingStateView leaf = new CountingStateView(context);
+        inner.addView(leaf);
+        outer.addView(inner);
+        panel.addView(outer);
+
+        panel.setTheme(Theme.FREE_LIGHT);
+        panel.setLanguage(Language.EN);
+        panel.setTheme(Theme.FREE_LIGHT);
+        panel.setLanguage(Language.EN);
+
+        assertEquals(2, outer.themeCalls);
+        assertEquals(2, inner.themeCalls);
+        assertEquals(2, leaf.themeCalls);
+        assertEquals(2, outer.languageCalls);
+        assertEquals(2, inner.languageCalls);
+        assertEquals(2, leaf.languageCalls);
+    }
+
+    @Test
     public void testGetImageWidthReturnsPanelThemeImageWidth() {
         assertEquals(PanelTheme.IMAGE_WIDTH, panel.getImageWidth());
         assertEquals(800, panel.getImageWidth());
@@ -190,5 +299,47 @@ public class PanelTestUnit {
         @Override public void setLanguage(Language language) { lastLanguage = language; }
         @Override public void propagateLanguage(Language language) { }
         @Override public Language getCurrentLanguage() { return lastLanguage; }
+    }
+
+    private static class CountingStateView extends ThemableLanguageStub {
+        int themeCalls;
+        int languageCalls;
+
+        CountingStateView(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void setTheme(Theme theme) {
+            super.setTheme(theme);
+            themeCalls++;
+        }
+
+        @Override
+        public void setLanguage(Language language) {
+            super.setLanguage(language);
+            languageCalls++;
+        }
+    }
+
+    private static class CountingSection extends Section {
+        int themeCalls;
+        int languageCalls;
+
+        CountingSection(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void setTheme(Theme theme) {
+            themeCalls++;
+            super.setTheme(theme);
+        }
+
+        @Override
+        public void setLanguage(Language language) {
+            languageCalls++;
+            super.setLanguage(language);
+        }
     }
 }

@@ -8,19 +8,21 @@ import ru.voboost.components.theme.Theme;
  * Theme constants for the Panel component.
  *
  * <p>Panel is designed as an INVISIBLE container — all visual styling
- * is handled by child Section components. Therefore, all theme values
- * are set to 0 or TRANSPARENT by design.
+ * (background, border) is handled by child Section components. Therefore, the
+ * visual constants CORNER_RADIUS, PADDING, ELEVATION and BORDER_WIDTH are 0,
+ * and every background/border color is TRANSPARENT by design.
  *
- * <p>This design allows:
- * <ul>
- *   <li>Section components to maintain their own styling without interference</li>
- *   <li>Panel to serve as a transparent scrolling container</li>
- *   <li>Integration with Screen component for panel transition animations</li>
- * </ul>
+ * <p>Panel is NOT a scrolling container: vertical scrolling is provided by the
+ * surrounding ScreenView in Screen. Panel only stacks Section children.
+ *
+ * <p>Beyond the zeroed visual constants, Panel defines nonzero layout
+ * constants used by compact mode and the optional background image:
+ * IMAGE_WIDTH, IMAGE_MARGIN_RIGHT, COMPACT_TOP_MARGIN, PADDING_BOTTOM.
  *
  * <p>Contains constants for:
  * <ul>
- *   <li>Dimensions (all 0 by design)</li>
+ *   <li>Visual dimensions (CORNER_RADIUS/PADDING/ELEVATION/BORDER_WIDTH = 0) and
+ *       nonzero layout constants (image width/margin, compact top margin, bottom padding)</li>
  *   <li>Colors for each theme variant (all TRANSPARENT by design)</li>
  * </ul>
  */
