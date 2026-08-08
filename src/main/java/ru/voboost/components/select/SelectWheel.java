@@ -193,6 +193,21 @@ public class SelectWheel extends View implements Runnable {
         return getItem(currentPosition);
     }
 
+    /** Stops motion and synchronously commits the nearest valid wheel position. */
+    public void settleNow() {
+        handler.removeCallbacks(this);
+        scroller.abortAnimation();
+        isForceFinishScroll = false;
+        if (itemHeight > 0 && getItemCount() > 0) {
+            scrollOffsetYCoordinate += computeDistanceToEndPoint(scrollOffsetYCoordinate % itemHeight);
+            scrollOffsetYCoordinate = Math.max(minFlingYCoordinate,
+                    Math.min(maxFlingYCoordinate, scrollOffsetYCoordinate));
+            int position = computePosition(getItemCount());
+            currentPosition = position < 0 ? position + getItemCount() : position;
+        }
+        invalidate();
+    }
+
     public void setDefaultPosition(int position) {
         notifyDataSetChanged(position);
     }
@@ -351,6 +366,11 @@ public class SelectWheel extends View implements Runnable {
         handler.removeCallbacksAndMessages(null);
         scroller.abortAnimation();
         cancelTracker();
+        isClick = false;
+        isForceFinishScroll = false;
+        if (getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(false);
+        }
     }
 
     private void computeFlingLimitYCoordinate() {
@@ -587,9 +607,6 @@ public class SelectWheel extends View implements Runnable {
                 handleActionCancel(event);
                 break;
         }
-        if (isClick) {
-            performClick();
-        }
         return true;
     }
 
@@ -603,10 +620,10 @@ public class SelectWheel extends View implements Runnable {
             getParent().requestDisallowInterceptTouchEvent(true);
         }
         obtainOrClearTracker();
+        isClick = true;
         tracker.addMovement(event);
         if (!scroller.isFinished()) {
-            scroller.abortAnimation();
-            isForceFinishScroll = true;
+            settleNow();
         }
         int y = (int) event.getY();
         lastPointYCoordinate = y;
@@ -638,7 +655,12 @@ public class SelectWheel extends View implements Runnable {
         if (getParent() != null) {
             getParent().requestDisallowInterceptTouchEvent(false);
         }
-        if (isClick) return;
+        if (isClick) {
+            cancelTracker();
+            isClick = false;
+            performClick();
+            return;
+        }
 
         int yVelocity = 0;
         if (tracker != null) {
@@ -676,6 +698,8 @@ public class SelectWheel extends View implements Runnable {
             getParent().requestDisallowInterceptTouchEvent(false);
         }
         cancelTracker();
+        isClick = false;
+        settleNow();
     }
 
     private void obtainOrClearTracker() {

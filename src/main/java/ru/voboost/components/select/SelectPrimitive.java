@@ -33,10 +33,19 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
     private Select.OnValueChangeListener onValueChangeListener;
     private Select.Mode mode = Select.Mode.CURVED;
 
-    private static final java.util.Map<String, String> DEFAULT_CONFIRM_TEXT =
-            java.util.Map.of("en", "Confirm", "ru", "Подтвердить");
-    private static final java.util.Map<String, String> DEFAULT_CANCEL_TEXT =
-            java.util.Map.of("en", "Cancel", "ru", "Отмена");
+    private static final java.util.Map<String, String> DEFAULT_CONFIRM_TEXT;
+    private static final java.util.Map<String, String> DEFAULT_CANCEL_TEXT;
+    static {
+        java.util.Map<String, String> confirm = new java.util.LinkedHashMap<>();
+        confirm.put("en", "Confirm");
+        confirm.put("ru", "Подтвердить");
+        DEFAULT_CONFIRM_TEXT = java.util.Collections.unmodifiableMap(confirm);
+
+        java.util.Map<String, String> cancel = new java.util.LinkedHashMap<>();
+        cancel.put("en", "Cancel");
+        cancel.put("ru", "Отмена");
+        DEFAULT_CANCEL_TEXT = java.util.Collections.unmodifiableMap(cancel);
+    }
     private java.util.Map<String, String> confirmText = DEFAULT_CONFIRM_TEXT;
     private java.util.Map<String, String> cancelText = DEFAULT_CANCEL_TEXT;
 
@@ -92,6 +101,7 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
         if (java.util.Objects.equals(this.options, newOptions)) {
             return;
         }
+        dismissOpenPopup();
         this.options = newOptions;
         requestLayout();
         invalidate();
@@ -103,7 +113,9 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
             throw new IllegalArgumentException("Language cannot be null");
         }
         if (!language.equals(this.currentLanguage)) {
+            dismissOpenPopup();
             this.currentLanguage = language;
+            requestLayout();
             invalidate();
         }
     }
@@ -119,6 +131,7 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
             throw new IllegalArgumentException("Theme cannot be null");
         }
         if (!theme.equals(this.currentTheme)) {
+            dismissOpenPopup();
             this.currentTheme = theme;
             updateColors();
             invalidate();
@@ -144,6 +157,7 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
             return;
         }
         if (!value.equals(this.selectedValue)) {
+            dismissOpenPopup();
             this.selectedValue = value;
             invalidate();
             requestLayout();
@@ -159,15 +173,31 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
     }
 
     public void setMode(Select.Mode mode) {
+        if (mode == null) {
+            throw new IllegalArgumentException("Mode cannot be null");
+        }
+        if (this.mode != mode) {
+            dismissOpenPopup();
+        }
         this.mode = mode;
     }
 
     public void setConfirmText(java.util.Map<String, String> text) {
-        this.confirmText = text != null ? text : DEFAULT_CONFIRM_TEXT;
+        java.util.Map<String, String> newText = text != null
+                ? new java.util.LinkedHashMap<>(text) : DEFAULT_CONFIRM_TEXT;
+        if (!this.confirmText.equals(newText)) {
+            dismissOpenPopup();
+            this.confirmText = newText;
+        }
     }
 
     public void setCancelText(java.util.Map<String, String> text) {
-        this.cancelText = text != null ? text : DEFAULT_CANCEL_TEXT;
+        java.util.Map<String, String> newText = text != null
+                ? new java.util.LinkedHashMap<>(text) : DEFAULT_CANCEL_TEXT;
+        if (!this.cancelText.equals(newText)) {
+            dismissOpenPopup();
+            this.cancelText = newText;
+        }
     }
 
     private String resolveText(java.util.Map<String, String> text) {
@@ -303,10 +333,17 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
         int selectedIndex = findSelectedIndex();
         int initialPosition = (selectedIndex >= 0) ? selectedIndex : 0;
 
-        selectPopup.setData(getDisplayTexts(), initialPosition);
-        selectPopup.setOnSelectionListener((position, displayValue) -> {
-            if (position >= 0 && position < options.size()) {
-                String newValue = options.get(position).getValue();
+        List<SelectOption> popupOptions = new ArrayList<>(options);
+        List<String> popupLabels = getDisplayTexts();
+        List<String> popupValues = new ArrayList<>();
+        for (SelectOption option : popupOptions) {
+            popupValues.add(option.getValue());
+        }
+        SelectPopup popupSession = selectPopup;
+        popupSession.setData(popupLabels, popupValues, initialPosition);
+        popupSession.setOnSelectionListener((position, value) -> {
+            if (position >= 0 && position < popupOptions.size() && !value.isEmpty()) {
+                String newValue = value;
                 if (!newValue.equals(selectedValue)) {
                     selectedValue = newValue;
                     invalidate();
@@ -316,17 +353,23 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
                     }
                 }
             }
-            selectPopup.dismiss();
+            popupSession.dismiss();
         });
 
-        selectPopup.show();
+        popupSession.show();
+    }
+
+    private void dismissOpenPopup() {
+        if (selectPopup != null) {
+            selectPopup.dismissImmediately();
+        }
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        if (selectPopup != null && selectPopup.isShowing()) {
-            selectPopup.dismiss();
+        if (selectPopup != null) {
+            selectPopup.dismissImmediately();
         }
         selectPopup = null;
     }

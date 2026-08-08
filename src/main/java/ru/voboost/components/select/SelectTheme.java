@@ -19,9 +19,14 @@ class SelectColors {
     public final int wheelIndicator;
     public final int wheelCurtain;
 
+    // Title/description text colors (Select wrapper)
+    public final int titleColor;
+    public final int descColor;
+
     public SelectColors(
             int triggerBackground, int triggerText, int triggerArrow,
-            int wheelText, int wheelSelectedText, int wheelIndicator, int wheelCurtain) {
+            int wheelText, int wheelSelectedText, int wheelIndicator, int wheelCurtain,
+            int titleColor, int descColor) {
         this.triggerBackground = triggerBackground;
         this.triggerText = triggerText;
         this.triggerArrow = triggerArrow;
@@ -29,6 +34,8 @@ class SelectColors {
         this.wheelSelectedText = wheelSelectedText;
         this.wheelIndicator = wheelIndicator;
         this.wheelCurtain = wheelCurtain;
+        this.titleColor = titleColor;
+        this.descColor = descColor;
     }
 }
 
@@ -75,7 +82,9 @@ class SelectColorSchemes {
                 Color.parseColor("#80cacaca"),// wheelText
                 Color.parseColor("#ffffff"),  // wheelSelectedText
                 Color.parseColor("#40ffffff"),// wheelIndicator
-                Color.parseColor("#0187f0")   // wheelCurtain
+                Color.parseColor("#0187f0"),  // wheelCurtain
+                Color.parseColor("#ffffff"),  // titleColor
+                Color.parseColor("#80ffffff") // descColor
         ));
 
         SCHEMES.put(Theme.FREE_LIGHT, new SelectColors(
@@ -85,7 +94,9 @@ class SelectColorSchemes {
                 Color.parseColor("#802d3442"),
                 Color.parseColor("#2d3442"),
                 Color.parseColor("#402d3442"),
-                Color.parseColor("#0187f0")
+                Color.parseColor("#0187f0"),
+                Color.parseColor("#1a1e28"),
+                Color.parseColor("#801a1e28")
         ));
 
         SCHEMES.put(Theme.DREAMER_DARK, new SelectColors(
@@ -95,7 +106,9 @@ class SelectColorSchemes {
                 Color.parseColor("#80cacaca"),
                 Color.parseColor("#eadac8"),
                 Color.parseColor("#40eadac8"),
-                Color.parseColor("#e9d2b4")
+                Color.parseColor("#e9d2b4"),
+                Color.parseColor("#ffffff"),
+                Color.parseColor("#80ffffff")
         ));
 
         SCHEMES.put(Theme.DREAMER_LIGHT, new SelectColors(
@@ -105,7 +118,9 @@ class SelectColorSchemes {
                 Color.parseColor("#802d3442"),
                 Color.parseColor("#9c8069"),
                 Color.parseColor("#409c8069"),
-                Color.parseColor("#e9d2b4")
+                Color.parseColor("#e9d2b4"),
+                Color.parseColor("#1a1e28"),
+                Color.parseColor("#801a1e28")
         ));
     }
 

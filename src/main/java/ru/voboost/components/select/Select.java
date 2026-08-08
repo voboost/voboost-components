@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -252,16 +251,11 @@ public class Select extends LinearLayout implements IThemable, ILocalizable {
 
     // --- Internal ---
 
-    private boolean isDark() {
-        return currentTheme != null && currentTheme.getValue() != null && currentTheme.getValue().endsWith("-dark");
-    }
-
     private void updateColors() {
-        int titleColor = isDark() ? Color.parseColor("#ffffff") : Color.parseColor("#1a1e28");
-        int descColor = isDark() ? Color.parseColor("#80ffffff") : Color.parseColor("#801a1e28");
-        titleView.setTextColor(titleColor);
-        descAboveView.setTextColor(descColor);
-        descRightView.setTextColor(descColor);
+        SelectColors colors = SelectTheme.getColors(currentTheme);
+        titleView.setTextColor(colors.titleColor);
+        descAboveView.setTextColor(colors.descColor);
+        descRightView.setTextColor(colors.descColor);
     }
 
     private void updateTexts() {

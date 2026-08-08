@@ -5,6 +5,9 @@ import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import ru.voboost.components.button.Button;
 import ru.voboost.components.button.ButtonStyle;
 import ru.voboost.components.popup.Popup;
@@ -25,6 +28,7 @@ class SelectPopup {
     private String cancelText = "Cancel";
     private Button confirmButton;
     private Button cancelButton;
+    private List<String> sessionValues = new ArrayList<>();
 
     interface OnSelectionListener {
         void onSelected(int position, String value);
@@ -32,7 +36,20 @@ class SelectPopup {
 
     SelectPopup(Context context) {
         this.context = context;
-        this.popup = new Popup(context);
+        this.popup = new Popup(context) {
+            @Override
+            public void dismissWithAnimation() {
+                clearSession();
+                super.dismissWithAnimation();
+            }
+
+            @Override
+            public void dismiss() {
+                clearSession();
+                super.dismiss();
+            }
+        };
+        this.popup.setOnDismissAction(this::clearSession);
         this.wheel = new SelectWheel(context);
 
         applyMode();
@@ -83,10 +100,7 @@ class SelectPopup {
         confirmParams.leftMargin = (int) (SelectDimensions.POPUP_BUTTON_GAP_PX / 2);
         confirmButton.setLayoutParams(confirmParams);
         confirmButton.setOnClickListener(v -> {
-            if (onSelectionListener != null) {
-                onSelectionListener.onSelected(
-                        wheel.getCurrentPosition(), wheel.getCurrentItem());
-            }
+            confirmSelection();
         });
         buttonRow.addView(confirmButton);
 
@@ -142,11 +156,35 @@ class SelectPopup {
     }
 
     void setData(java.util.List<String> items) {
+        clearSession();
         wheel.setData(items);
     }
 
     void setData(java.util.List<String> items, int defaultPosition) {
+        clearSession();
         wheel.setData(items, defaultPosition);
+    }
+
+    void setData(List<String> items, List<String> values, int defaultPosition) {
+        clearSession();
+        sessionValues = values != null ? new ArrayList<>(values) : new ArrayList<>();
+        wheel.setData(items, defaultPosition);
+    }
+
+    private String getCurrentValue() {
+        int position = wheel.getCurrentPosition();
+        return position >= 0 && position < sessionValues.size() ? sessionValues.get(position) : "";
+    }
+
+    void confirmSelection() {
+        wheel.settleNow();
+        int position = wheel.getCurrentPosition();
+        String value = getCurrentValue();
+        OnSelectionListener listener = onSelectionListener;
+        clearSession();
+        if (listener != null) {
+            listener.onSelected(position, value);
+        }
     }
 
     void setOnSelectionListener(OnSelectionListener listener) {
@@ -158,7 +196,18 @@ class SelectPopup {
     }
 
     void dismiss() {
+        clearSession();
         popup.dismissWithAnimation();
+    }
+
+    void dismissImmediately() {
+        clearSession();
+        popup.dismiss();
+    }
+
+    private void clearSession() {
+        onSelectionListener = null;
+        sessionValues.clear();
     }
 
     boolean isShowing() {
