@@ -25,6 +25,8 @@ Components must replicate the vehicle's native settings UI to feel "at home" in 
 ## Build Versions
 - Java: **11 only**
 - AGP: **8.2.2 only**
+- minSdk/targetSdk: **28 only** (Android 9/11 vehicle fleet)
+- compileSdk: **34** (compile-time AndroidX requirement, not a runtime target)
 
 ## Coding Standards
 - ALL sizes in **pixels**, not dp
@@ -50,13 +52,15 @@ DO NOT implement:
 
 ## Visual Tests Validation
 
-**IMPORTANT**: `./gradlew :demo-pixel:test` tests NEVER fail — they always pass regardless of visual changes.
+**IMPORTANT**: `./gradlew :demo-pixel:test` compares against the recorded baseline and **fails on regression**: if any report's match percentage drops below its baseline, the test rethrows an `AssertionError`. Always re-read every `.txt` report after the run regardless of the exit code.
 
 To verify visual correctness:
 1. Check the `.txt` files in `src/demo-pixel/java/ru/voboost/components/demo/pixel/MainActivity.screenshots/`
 2. Look for `PixelComparison: XX.XX% match` at the top of each file
-3. **PASS condition**: match percentage is >= 95% (or unchanged from baseline)
-4. **FAIL condition**: match percentage drops significantly (indicates visual regression)
+3. **PASS condition**: match percentage is **unchanged or improved** from the recorded baseline after your changes
+4. **FAIL condition**: match percentage drops from the recorded baseline (indicates a visual regression introduced by your changes)
+
+There is **no fixed percentage threshold**. The absolute match value (e.g. 94.52%) reflects known, intentional differences between Robolectric rendering and the hardware reference, so a value below 95% is acceptable as long as it is stable. The rule is regression-only: your changes must not make any report's match percentage go down.
 
 Example from `button-01.txt`:
 ```
@@ -69,3 +73,10 @@ Baseline comparison section shows if match improved, stayed same, or degraded:
 Diff comparison for button-checkbox-radio:
   PASS: Match IMPROVED! Was 99.28%, now 99.45%
 ```
+
+## OpenSpec
+
+- Spec-driven; truth is `openspec/`. Every behavioral change goes through a change: propose -> `npx @fission-ai/openspec validate <change> --strict` -> `apply` -> `archive`. No code change without an applied change.
+- Specs live in `openspec/specs/` — one per component (`screen`, `tabs`, `panel`, ... `theme`, `language`) plus cross-cutting ones (`component-contract`, `theming`, `localization`, `rendering`, `visual-regression`, `build-gates`).
+- **Gates (mixed):** API-stability requirements (enum values, public signatures, Builder API) are gated by `./gradlew testUnit --tests "*<Component>Test*"`. Rendering/animation/visual requirements are gated by `./gradlew :demo-pixel:test`, which fails on regression (any report's match percentage dropping below its baseline rethrows an `AssertionError`). There is no absolute percentage threshold; always re-read the `.txt` `PixelComparison` reports. Anything truly unverified is recorded under `## Unverified` with a reason.
+- **md <-> spec relationship:** a component's `<Component>.md` is the usage doc; `openspec/specs/<component>/spec.md` is the canonical contract. Keep both in sync — when code changes, update the spec first, then mirror into the `.md` (and `.ru.md`).

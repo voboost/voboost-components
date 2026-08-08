@@ -1,3 +1,8 @@
+// JDK zip APIs for the checkPackaging gate (avoids Project references
+// inside the task action, keeping the configuration cache serializable).
+// Placed before the plugins block so ktlint parses the script correctly.
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
@@ -33,8 +38,6 @@ android {
 
     defaultConfig {
         minSdk = 28 // Android 9 for automotive compatibility
-        targetSdk = 30 // Android 11 - primary platform for users
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
 
@@ -43,9 +46,10 @@ android {
         }
     }
 
-    // Exclude non-font files from assets (Font.java is co-located with .ttf files)
+    // Exclude non-font files and visual-test goldens from assets. Font.java,
+    // TTF files, and Font.screenshots are intentionally co-located.
     androidResources {
-        ignoreAssetsPattern = "!*.java:!*.kt:!*.md"
+        ignoreAssetsPattern = "!*.java:!*.kt:!*.md:!*.screenshots:!.DS_Store"
     }
 
     buildTypes {
@@ -59,9 +63,28 @@ android {
     }
 
     lint {
-        // Target API is 28-30; platform TextView provides all needed features natively.
-        // AppCompat backport is unnecessary for this library.
-        disable.add("AppCompatCustomView")
+        // Target API is 28; the library runs on Android 9-11 vehicle systems.
+        // AppCompat/accessibility backports are outside the fixed in-vehicle UI
+        // contract. Test strings are test fixtures. Direct dependency pins are
+        // intentional compatibility choices; version-catalog migration and
+        // dependency upgrades are separate maintenance work. DrawAllocation is
+        // enforced: onDraw paths cache typefaces/filters/geometry (Section,
+        // Tabs) so no unexplained allocations remain; add a targeted
+        // @SuppressLint("DrawAllocation") with a rationale if a new case appears.
+        targetSdk = 28
+        disable.addAll(
+            setOf(
+                "AndroidGradlePluginVersion",
+                "AppCompatCustomView",
+                "ClickableViewAccessibility",
+                "GradleDependency",
+                "ObsoleteLintCustomCheck",
+                "SetTextI18n",
+                "TestManifestGradleConfiguration",
+                "UseTomlInstead",
+            ),
+        )
+        warningsAsErrors = true
     }
 
     compileOptions {
@@ -96,6 +119,14 @@ android {
             excludes += "**/*.test/**"
             excludes += "**/*.tests/**"
             excludes += "**/*.screenshots/**"
+            // TTFs are loaded ONLY via AssetManager (Font.java uses
+            // Typeface.createFromAsset) and packaged as assets/ + res/font/.
+            // Excluding them here removes the byte-identical duplicate copies
+            // that `src/main/java` would otherwise inject into classes.jar as
+            // Java resources. No code path uses getResourceAsStream for TTFs
+            // (verified: only PNGs are classpath-loaded, by Tabs/Popup/Section/
+            // Radio/Screen/Select). Gated by the `checkPackaging` task.
+            excludes += "**/*.ttf"
         }
     }
 
@@ -115,7 +146,7 @@ android {
             // ONLY include the font directory — not the entire source tree
             assets.srcDir("src/main/java/ru/voboost/components/font")
             // BEM-colocated primitive bitmaps as Java classpath resources
-            // Fonts are already in assets; duplicates are excluded in packaging {}
+            // Fonts are already in assets; duplicates are excluded in packaging {}.
             resources.srcDir("src/main/java")
         }
         getByName("test") {
@@ -216,7 +247,6 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("io.mockk:mockk:1.13.8")
-    testImplementation("io.mockk:mockk-android:1.13.8")
     testImplementation("org.robolectric:robolectric:4.14.1") {
         exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
     }
@@ -235,6 +265,23 @@ dependencies {
     compileOnly("androidx.compose.ui:ui-test-manifest")
 }
 
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    // MockK/Mockito append to the bootstrap classpath, which disables CDS.
+    jvmArgs("-Xshare:off")
+}
+
+spotless {
+    java {
+        target(
+            "src/main/java/**/*.java",
+            "src/demo-*/java/**/*.java",
+            "src/demo-shared/src/**/*.java",
+        )
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
 // Note: Code style tasks (formatKotlinCode, checkKotlinStyle, formatJavaCode, etc.)
 // are now provided by ../voboost-codestyle/codestyle.gradle (commented out as file doesn't exist)
 
@@ -242,7 +289,7 @@ dependencies {
 // These tasks integrate demo applications into the development workflow
 // while ensuring they are excluded from library distribution
 
-tasks.register("buildDemos") {
+tasks.register("demos") {
     group = "demo"
     description = "Build all demo applications"
     dependsOn(
@@ -255,7 +302,7 @@ tasks.register("buildDemos") {
     )
 }
 
-tasks.register("installDemos") {
+tasks.register("demosInstall") {
     group = "demo"
     description = "Install all demo applications"
     dependsOn(
@@ -268,7 +315,7 @@ tasks.register("installDemos") {
     )
 }
 
-tasks.register("testDemos") {
+tasks.register("demosTest") {
     group = "demo"
     description = "Run tests for all demo applications"
     dependsOn(
@@ -281,7 +328,7 @@ tasks.register("testDemos") {
     )
 }
 
-tasks.register("cleanDemos") {
+tasks.register("demosClean") {
     group = "demo"
     description = "Clean all demo applications"
     dependsOn(
@@ -295,56 +342,56 @@ tasks.register("cleanDemos") {
 }
 
 // Individual demo tasks for convenience
-tasks.register("buildDemoJava") {
+tasks.register("demoJavaBuild") {
     group = "demo"
     description = "Build Java demo application"
     dependsOn(":demo-java:assembleRelease")
 }
 
-tasks.register("buildDemoKotlin") {
+tasks.register("demoKotlinBuild") {
     group = "demo"
     description = "Build Kotlin demo application"
     dependsOn(":demo-kotlin:assembleRelease")
 }
 
-tasks.register("buildDemoCompose") {
+tasks.register("demoComposeBuild") {
     group = "demo"
     description = "Build Compose demo application"
     dependsOn(":demo-compose:assembleRelease")
 }
 
-tasks.register("buildDemoPixel") {
+tasks.register("demoPixelBuild") {
     group = "demo"
     description = "Build Pixel demo application"
     dependsOn(":demo-pixel:assembleRelease")
 }
 
-tasks.register("installDemoJava") {
+tasks.register("demoJavaInstall") {
     group = "demo"
     description = "Install Java demo application to connected device"
     dependsOn(":demo-java:installRelease")
 }
 
-tasks.register("installDemoKotlin") {
+tasks.register("demoKotlinInstall") {
     group = "demo"
     description = "Install Kotlin demo application to connected device"
     dependsOn(":demo-kotlin:installRelease")
 }
 
-tasks.register("installDemoCompose") {
+tasks.register("demoComposeInstall") {
     group = "demo"
     description = "Install Compose demo application to connected device"
     dependsOn(":demo-compose:installRelease")
 }
 
-tasks.register("installDemoPixel") {
+tasks.register("demoPixelInstall") {
     group = "demo"
     description = "Install Pixel demo application to connected device"
     dependsOn(":demo-pixel:installRelease")
 }
 
 // Demo start tasks
-tasks.register<Exec>("startDemoJava") {
+tasks.register<Exec>("demoJavaStart") {
     group = "demo"
     description = "Start Java demo application on connected device"
     commandLine(
@@ -358,7 +405,7 @@ tasks.register<Exec>("startDemoJava") {
     dependsOn(":demo-java:installRelease")
 }
 
-tasks.register<Exec>("startDemoKotlin") {
+tasks.register<Exec>("demoKotlinStart") {
     group = "demo"
     description = "Start Kotlin demo application on connected device"
     commandLine(
@@ -372,7 +419,7 @@ tasks.register<Exec>("startDemoKotlin") {
     dependsOn(":demo-kotlin:installRelease")
 }
 
-tasks.register<Exec>("startDemoCompose") {
+tasks.register<Exec>("demoComposeStart") {
     group = "demo"
     description = "Start Compose demo application on connected device"
     commandLine(
@@ -386,7 +433,7 @@ tasks.register<Exec>("startDemoCompose") {
     dependsOn(":demo-compose:installRelease")
 }
 
-tasks.register<Exec>("startDemoPixel") {
+tasks.register<Exec>("demoPixelStart") {
     group = "demo"
     description = "Start Pixel demo application on connected device"
     commandLine(
@@ -400,21 +447,21 @@ tasks.register<Exec>("startDemoPixel") {
     dependsOn(":demo-pixel:installRelease")
 }
 
-tasks.register("buildDemoCunba") {
+tasks.register("demoCunbaJavaBuild") {
     group = "demo"
-    description = "Build CunBA 3 demo application"
+    description = "Build CunBA Java demo application"
     dependsOn(":demo-java-cunba:assembleRelease")
 }
 
-tasks.register("installDemoCunba") {
+tasks.register("demoCunbaJavaInstall") {
     group = "demo"
-    description = "Install CunBA 3 demo application to connected device"
+    description = "Install CunBA Java demo application to connected device"
     dependsOn(":demo-java-cunba:installRelease")
 }
 
-tasks.register<Exec>("startDemoCunba") {
+tasks.register<Exec>("demoCunbaJavaStart") {
     group = "demo"
-    description = "Start CunBA 3 demo application on connected device"
+    description = "Start CunBA Java demo application on connected device"
     commandLine(
         "adb",
         "shell",
@@ -427,19 +474,19 @@ tasks.register<Exec>("startDemoCunba") {
 }
 
 // Demo validation tasks
-tasks.register("validateDemos") {
+tasks.register("demosValidate") {
     group = "demo"
     description = "Full demo validation (build + test + screenshots)"
-    dependsOn("buildDemos", "testDemos", "verifyDemos")
+    dependsOn("demos", "demosTest", "demosVerify")
 }
 
-tasks.register("recordDemos") {
+tasks.register("demosRecord") {
     group = "demo"
     description = "Record demo screenshots"
     dependsOn(":demo-compose:recordRoborazziRelease")
 }
 
-tasks.register("verifyDemos") {
+tasks.register("demosVerify") {
     group = "demo"
     description = "Verify demo screenshots"
     dependsOn(":demo-compose:verifyRoborazziRelease")
@@ -447,73 +494,186 @@ tasks.register("verifyDemos") {
 
 // Ensure demos are excluded from library build and distribution
 tasks.named("assemble") {
-    mustRunAfter("cleanDemos")
+    mustRunAfter("demosClean")
 }
 
 // CI validation task that includes full demo validation
-tasks.register("ciValidate") {
+tasks.register("ci") {
     group = "verification"
     description = "Full validation including demos (for CI)"
-    dependsOn("build", "validateDemos")
+    dependsOn("build", "demosValidate")
+}
+
+// AAR content gate: prevents the TTF-in-classes.jar regression.
+// TTFs are loaded ONLY via AssetManager (Font.java uses
+// Typeface.createFromAsset) and packaged as assets/ + res/font/. The
+// `packaging.resources.excludes += "**/*.ttf"` rule drops the duplicate
+// copies that src/main/java would otherwise inject into classes.jar as
+// Java resources. This task verifies the released AAR's classes.jar
+// contains no .ttf entries, and reports the AAR size + res/font assets.
+// Deterministic: reads only build outputs, writes a temp file it deletes,
+// no network. Configuration-cache compatible: only task properties and
+// JDK zip APIs are used inside the action (no Project/script references).
+tasks.register("checkPackaging") {
+    group = "verification"
+    description =
+        "Verify the release AAR's classes.jar contains no .ttf entries" +
+        " (packaging regression gate)."
+    dependsOn("assembleRelease")
+
+    val aarFile =
+        layout.buildDirectory.file(
+            "outputs/aar/voboost-components-release.aar",
+        )
+    inputs.files(aarFile).withPropertyName("releaseAar")
+
+    // Output-less task: declare UP-TO-DATE based solely on inputs.
+    outputs.upToDateWhen { true }
+
+    doLast {
+        // Read only declared task inputs (configuration-cache safe).
+        val aar = inputs.files.singleFile
+        logger.lifecycle("AAR: ${aar.name} (${aar.length()} bytes)")
+
+        // Use JDK java.util.zip to avoid Project references (zipTree is a
+        // Project method, not serializable for the configuration cache).
+        // Expression-bodied local functions avoid non-local return issues.
+        fun zipEntries(zip: File): List<String> =
+            ZipFile(zip).use { zf ->
+                zf.stream().map { it.name }.toList().sorted()
+            }
+
+        fun zipEntryBytes(
+            zip: File,
+            entryName: String,
+        ): ByteArray? =
+            ZipFile(zip).use { zf ->
+                val entry = zf.getEntry(entryName)
+                if (entry == null) null else zf.getInputStream(entry).use { it.readBytes() }
+            }
+
+        // classes.jar is a single named entry inside the AAR zip.
+        val classesJarBytes = zipEntryBytes(aar, "classes.jar")
+        val ttfEntries =
+            if (classesJarBytes != null) {
+                val tmp = File.createTempFile("check-aar-classes", ".jar")
+                try {
+                    tmp.writeBytes(classesJarBytes)
+                    zipEntries(tmp).filter { it.lowercase().endsWith(".ttf") }.sorted()
+                } finally {
+                    tmp.delete()
+                }
+            } else {
+                emptyList()
+            }
+
+        // Informational: res/font asset entries in the AAR (these are the
+        // intended, resource-loaded copies; not a failure). Match the path
+        // segment "res/font/" wherever it appears (zip entries use forward
+        // slashes with no leading separator).
+        val fontAssets =
+            zipEntries(aar)
+                .filter { it.contains("res/font/") }
+                .sorted()
+
+        if (ttfEntries.isNotEmpty()) {
+            logger.error(
+                "FAIL: classes.jar contains ${ttfEntries.size} .ttf entr(y|ies): $ttfEntries",
+            )
+            logger.error(
+                "This is a packaging regression. The" +
+                    " `packaging.resources.excludes += \"**/*.ttf\"`" +
+                    " rule in android{} must keep TTFs out of classes.jar" +
+                    " (they load via AssetManager).",
+            )
+            throw GradleException(
+                "checkPackaging FAILED: classes.jar must not contain" +
+                    " .ttf entries (found: $ttfEntries)",
+            )
+        }
+
+        logger.lifecycle("classes.jar: 0 .ttf entries (OK)")
+        if (fontAssets.isNotEmpty()) {
+            logger.lifecycle("res/font assets: $fontAssets")
+        } else {
+            logger.lifecycle("res/font assets: (none)")
+        }
+        logger.lifecycle("checkPackaging: PASS")
+    }
 }
 
 // Custom Gradle tasks for BEM Co-Located Test Structure
 // Use proper dependsOn chains instead of recursive Gradle invocation
 
-// Combined test tasks - depend on testReleaseUnitTest with proper filtering
-tasks.register("testUnit") {
-    description = "Run all unit tests (Java and Kotlin)"
+fun registerReleaseTestGate(
+    name: String,
+    description: String,
+    includes: List<String> = emptyList(),
+) = tasks.register<Test>(name) {
     group = "verification"
-    dependsOn("testReleaseUnitTest")
+    this.description = description
+    includes.forEach(::include)
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
 }
 
-tasks.register("testVisual") {
-    description = "Run all visual tests using Roborazzi"
-    group = "verification"
-    dependsOn("testReleaseUnitTest")
+val releaseTestGates =
+    mapOf(
+        "testUnit" to listOf("**/*TestUnit.class", "**/*ExtensionsTest.class"),
+        "testVisual" to listOf("**/*TestVisual.class"),
+        "testUnitJava" to listOf("**/*TestUnit.class"),
+        "testVisualJava" to listOf("**/*TestVisual.class"),
+        "testUnitKotlin" to listOf("**/*TestUnit.class", "**/*ExtensionsTest.class"),
+        "testVisualKotlin" to listOf("**/*TestVisual.class"),
+    )
+val releaseTestGateTasks =
+    releaseTestGates.mapValues { (name, includes) ->
+        registerReleaseTestGate(name, "Run $name BEM tests; supports --tests filters.", includes)
+    }
+val testJavaGate =
+    registerReleaseTestGate(
+        "testJava",
+        "Run Java BEM tests; supports --tests filters.",
+    )
+val testKotlinGate =
+    registerReleaseTestGate(
+        "testKotlin",
+        "Run Kotlin BEM tests; supports --tests filters.",
+    )
+
+afterEvaluate {
+    val agpReleaseTest = tasks.named<Test>("testReleaseUnitTest").get()
+    val javaClasses =
+        agpReleaseTest.testClassesDirs.filter {
+            it.path.contains("javac/releaseUnitTest")
+        }
+    val kotlinClasses =
+        agpReleaseTest.testClassesDirs.filter {
+            it.path.contains("kotlin-classes/releaseUnitTest")
+        }
+    releaseTestGateTasks.forEach { (name, gate) ->
+        gate.configure {
+            testClassesDirs =
+                when {
+                    name.endsWith("Java") -> javaClasses
+                    name.endsWith("Kotlin") -> kotlinClasses
+                    else -> agpReleaseTest.testClassesDirs
+                }
+            classpath = agpReleaseTest.classpath
+        }
+    }
+    testJavaGate.configure {
+        testClassesDirs = javaClasses
+        classpath = agpReleaseTest.classpath
+    }
+    testKotlinGate.configure {
+        testClassesDirs = kotlinClasses
+        classpath = agpReleaseTest.classpath
+    }
 }
 
-// Java test tasks
-tasks.register("testUnitJava") {
-    description = "Run only Java unit tests"
-    group = "verification"
-    dependsOn("testReleaseUnitTest")
-}
-
-tasks.register("testVisualJava") {
-    description = "Run only Java visual tests using Roborazzi"
-    group = "verification"
-    dependsOn("testReleaseUnitTest")
-}
-
-// Kotlin test tasks
-tasks.register("testUnitKotlin") {
-    description = "Run only Kotlin unit tests (*.test-unit.kt files)"
-    group = "verification"
-    dependsOn("testReleaseUnitTest")
-}
-
-tasks.register("testVisualKotlin") {
-    description = "Run only Kotlin visual tests using Roborazzi"
-    group = "verification"
-    dependsOn("testReleaseUnitTest")
-}
-
-// Java code style tasks are defined in checkstyle.gradle and spotless.gradle
-
-tasks.register("testJava") {
-    description = "Run all Java tests (unit and visual)"
-    group = "verification"
-    dependsOn("testUnitJava", "testVisualJava")
-}
-
-tasks.register("testKotlin") {
-    description = "Run all Kotlin tests (unit and visual)"
-    group = "verification"
-    dependsOn("testUnitKotlin", "testVisualKotlin")
-}
-
-tasks.register("fix") {
+tasks.register("format") {
     description = "Auto-fix style violations"
     group = "formatting"
     dependsOn("ktlintFormat", "spotlessApply")
