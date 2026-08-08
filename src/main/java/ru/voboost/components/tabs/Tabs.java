@@ -107,9 +107,14 @@ public class Tabs extends View implements IThemable, ILocalizable {
     // Font cache (performance optimization)
     private final java.util.Map<String, android.graphics.Typeface> boldFontCache = new java.util.HashMap<>();
 
+    // Reused selection-indicator rect (performance optimization): onDraw sets its
+    // bounds instead of allocating a new RectF per frame.
+    private final RectF selectionIndicatorRect = new RectF();
+
     // Callbacks
     private OnValueChangeListener onValueChangeListener;
     private OnTabChangeListener onTabChangeListener;
+    private final List<OnTabChangeListener> additionalTabChangeListeners = new ArrayList<>();
 
     /**
      * Callback interface for tab selection changes.
@@ -236,14 +241,27 @@ public class Tabs extends View implements IThemable, ILocalizable {
             }
         }
 
-        // Preserve animation state if selectedValue is already set and matches an item
+        // An orphan selectedValue (unknown value, or its item was removed) must not keep the
+        // selection indicator alive at a stale animatedY. Clear the value and reset geometry so
+        // drawSelectionIndicator hides itself and no later draw path can reuse old coordinates.
         int existingIndex = getIndexForValue(selectedValue);
         if (existingIndex < 0) {
+            selectedValue = "";
+            animatedY = 0f;
             animatedYInitialized = false;
         }
         calculateItemPositions();
         requestLayout();
         invalidate();
+    }
+
+    /**
+     * Returns the tab items.
+     *
+     * @return an unmodifiable copy of the tab items list
+     */
+    public List<TabItem> getItems() {
+        return new ArrayList<>(items);
     }
 
     /**
@@ -289,15 +307,23 @@ public class Tabs extends View implements IThemable, ILocalizable {
                 }
             }
 
-            if (onTabChangeListener != null) {
-                onTabChangeListener.onTabChanged(newIndex);
-            }
+            // Publish validated state before callbacks so a reentrant selection is not
+            // overwritten when the outer dispatch resumes.
+            this.selectedValue = value;
+            dispatchTabChanged(newIndex);
         }
 
-        // Change state AFTER validation
-        this.selectedValue = value;
+        if (newIndex < 0) {
+            // Unknown value: clear selection and reset geometry so no ghost indicator is drawn.
+            this.selectedValue = "";
+            animatedY = 0f;
+            animatedYInitialized = false;
+        }
 
-        if (triggerCallback && !value.equals(oldValue) && onValueChangeListener != null) {
+        if (triggerCallback
+                && value.equals(this.selectedValue)
+                && !value.equals(oldValue)
+                && onValueChangeListener != null) {
             onValueChangeListener.onValueChange(value);
         }
 
@@ -454,6 +480,49 @@ public class Tabs extends View implements IThemable, ILocalizable {
     }
 
     /**
+     * Adds an observer without replacing the consumer listener installed through
+     * {@link #setOnTabChangeListener(OnTabChangeListener)}.
+     *
+     * <p>Adding the same listener instance more than once has no effect.
+     *
+     * @param listener the observer to add
+     */
+    public void addOnTabChangeListener(@NonNull OnTabChangeListener listener) {
+        for (OnTabChangeListener registered : additionalTabChangeListeners) {
+            if (registered == listener) {
+                return;
+            }
+        }
+        additionalTabChangeListeners.add(listener);
+    }
+
+    /**
+     * Removes an observer previously registered with {@link #addOnTabChangeListener}.
+     *
+     * @param listener the observer to remove
+     */
+    public void removeOnTabChangeListener(@NonNull OnTabChangeListener listener) {
+        for (int index = 0; index < additionalTabChangeListeners.size(); index++) {
+            if (additionalTabChangeListeners.get(index) == listener) {
+                additionalTabChangeListeners.remove(index);
+                return;
+            }
+        }
+    }
+
+    private void dispatchTabChanged(int newIndex) {
+        OnTabChangeListener consumerListener = onTabChangeListener;
+        List<OnTabChangeListener> observerSnapshot =
+                new ArrayList<>(additionalTabChangeListeners);
+        if (consumerListener != null) {
+            consumerListener.onTabChanged(newIndex);
+        }
+        for (OnTabChangeListener listener : observerSnapshot) {
+            listener.onTabChanged(newIndex);
+        }
+    }
+
+    /**
      * Returns the total width of the Tabs sidebar.
      * Screen and other layout containers use this to position content.
      *
@@ -513,7 +582,12 @@ public class Tabs extends View implements IThemable, ILocalizable {
     }
 
     private void drawSelectionIndicator(Canvas canvas) {
-        if (selectedValue.isEmpty()) {
+        // Defense-in-depth: even if selectedValue is somehow non-empty with an invalid index
+        // (e.g. an orphan value), never draw from stale animatedY coordinates. The orphan-clear
+        // logic in setItems/setSelectedValue keeps selectedValue empty for an unmatched value,
+        // but this guard guarantees no draw path can paint a ghost indicator.
+        int selectedIndex = getIndexForValue(selectedValue);
+        if (selectedValue.isEmpty() || selectedIndex < 0) {
             return;
         }
 
@@ -522,9 +596,12 @@ public class Tabs extends View implements IThemable, ILocalizable {
         float top = animatedY;
         float bottom = top + TabsTheme.TAB_ITEM_HEIGHT;
 
-        RectF rect = new RectF(left, top, right, bottom);
+        selectionIndicatorRect.set(left, top, right, bottom);
         canvas.drawRoundRect(
-                rect, TabsTheme.CORNER_RADIUS, TabsTheme.CORNER_RADIUS, selectedBackgroundPaint);
+                selectionIndicatorRect,
+                TabsTheme.CORNER_RADIUS,
+                TabsTheme.CORNER_RADIUS,
+                selectedBackgroundPaint);
     }
 
     private void drawTabItems(Canvas canvas) {
@@ -845,22 +922,42 @@ public class Tabs extends View implements IThemable, ILocalizable {
     /**
      * Creates a new Builder for Tabs.
      *
-     * @param context the Android context
-     * @param theme the theme to apply
-     * @param language the language to apply
-     * @param items the list of TabItem objects
+     * <p>The supplied items list is defensively copied at the Builder boundary, so later
+     * mutation of the source list does not affect the built Tabs.
+     *
+     * @param context the Android context (required)
+     * @param theme the theme to apply (required)
+     * @param language the language to apply (required)
+     * @param items the list of TabItem objects (required; null elements rejected)
      * @return a new Builder instance
+     * @throws IllegalArgumentException if context/theme/language/items is null or items contains
+     *                                  a null element
      */
     @NonNull
     public static Builder create(@NonNull android.content.Context context,
                                  @NonNull Theme theme,
                                  @NonNull Language language,
                                  @NonNull List<TabItem> items) {
+        if (context == null) {
+            throw new IllegalArgumentException("Context cannot be null");
+        }
+        if (theme == null) {
+            throw new IllegalArgumentException("Theme cannot be null");
+        }
+        if (language == null) {
+            throw new IllegalArgumentException("Language cannot be null");
+        }
+        if (items == null) {
+            throw new IllegalArgumentException("Items cannot be null");
+        }
         return new Builder(context, theme, language, items);
     }
 
     /**
      * Builder for creating Tabs instances with a fluent API.
+     *
+     * <p>The Builder snapshots the supplied items list and validates the full configuration
+     * before mutating anything in {@link #build()}.
      */
     public static class Builder {
         private final android.content.Context context;
@@ -869,12 +966,73 @@ public class Tabs extends View implements IThemable, ILocalizable {
         private final List<TabItem> items;
         private OnValueChangeListener onValueChangeListener;
         private OnTabChangeListener onTabChangeListener;
+        private String selectedValue;
+        private boolean selectedValueSet;
+        private Integer topPadding;
+        private Boolean animationsEnabled;
 
-        private Builder(android.content.Context context, Theme theme, Language language, List<TabItem> items) {
+        private Builder(android.content.Context context, Theme theme, Language language,
+                        List<TabItem> items) {
             this.context = context;
             this.theme = theme;
             this.language = language;
-            this.items = items;
+            // Defensive copy at the Builder boundary: snapshot order and reject null elements.
+            List<TabItem> snapshot = new ArrayList<>(items.size());
+            for (TabItem item : items) {
+                if (item == null) {
+                    throw new IllegalArgumentException("TabItem list cannot contain null elements");
+                }
+                snapshot.add(item);
+            }
+            this.items = snapshot;
+        }
+
+        /**
+         * Sets the value of the tab to auto-select on {@link #build()}. This overrides the
+         * {@code isSelected()} flag of any supplied {@link TabItem}. The value MUST match one
+         * of the item values; an unknown value is rejected at {@link #build()} time before any
+         * mutation.
+         *
+         * @param value the value of the tab to select (required)
+         * @return this Builder instance
+         */
+        @NonNull
+        public Builder selectedValue(@NonNull String value) {
+            if (value == null) {
+                throw new IllegalArgumentException("Selected value cannot be null");
+            }
+            this.selectedValue = value;
+            this.selectedValueSet = true;
+            return this;
+        }
+
+        /**
+         * Sets the top padding (px) applied to the tab list.
+         *
+         * @param px the top padding in pixels (must be non-negative)
+         * @return this Builder instance
+         * @throws IllegalArgumentException if px is negative
+         */
+        @NonNull
+        public Builder topPadding(int px) {
+            if (px < 0) {
+                throw new IllegalArgumentException("Top padding cannot be negative: " + px);
+            }
+            this.topPadding = px;
+            return this;
+        }
+
+        /**
+         * Enables or disables the selection indicator animation on the built Tabs. When unset
+         * the Tabs keeps its default enabled state.
+         *
+         * @param enabled true to enable animations, false to jump instantly
+         * @return this Builder instance
+         */
+        @NonNull
+        public Builder animationsEnabled(boolean enabled) {
+            this.animationsEnabled = enabled;
+            return this;
         }
 
         /**
@@ -904,23 +1062,73 @@ public class Tabs extends View implements IThemable, ILocalizable {
         /**
          * Builds and returns the Tabs instance.
          *
+         * <p>Validation runs before any mutation: if {@link #selectedValue(String)} names an
+         * unknown value, {@link #build()} throws before any Tabs View state is changed.
+         *
          * @return a new Tabs instance
+         * @throws IllegalArgumentException if a configured selected value does not match any item
          */
         @NonNull
         public Tabs build() {
+            // Validate items BEFORE constructing any Tabs state so a bad configuration
+            // never leaves a partially built aggregate.
+            if (items.isEmpty()) {
+                throw new IllegalArgumentException("Tabs items cannot be empty");
+            }
+            java.util.HashSet<String> seenValues = new java.util.HashSet<>();
+            for (int i = 0; i < items.size(); i++) {
+                TabItem item = items.get(i);
+                if (item == null) {
+                    throw new IllegalArgumentException("TabItem at index " + i + " cannot be null");
+                }
+                String value = item.getValue();
+                if (value.isEmpty()) {
+                    throw new IllegalArgumentException("TabItem at index " + i + " has an empty value");
+                }
+                if (!seenValues.add(value)) {
+                    throw new IllegalArgumentException(
+                            "TabItem values must be unique; duplicate value '" + value + "' at index " + i);
+                }
+            }
+            // Resolve the selected value BEFORE constructing or mutating any Tabs state so a
+            // bad configuration never leaves a partially built aggregate.
+            String resolvedValue = null;
+            if (selectedValueSet) {
+                boolean found = false;
+                for (TabItem item : items) {
+                    if (selectedValue.equals(item.getValue())) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    throw new IllegalArgumentException(
+                            "Selected value does not match any tab item: " + selectedValue);
+                }
+                resolvedValue = selectedValue;
+            } else {
+                // Fall back to the first TabItem flagged selected via its own Builder.
+                for (TabItem item : items) {
+                    if (item.isSelected()) {
+                        resolvedValue = item.getValue();
+                        break;
+                    }
+                }
+            }
+
             Tabs tabs = new Tabs(context);
             tabs.setTheme(theme);
             tabs.setLanguage(language);
             tabs.setItems(items);
-
-            // Find selected TabItem
-            for (TabItem item : items) {
-                if (item.isSelected()) {
-                    tabs.setSelectedValue(item.getValue(), false);
-                    break;
-                }
+            if (topPadding != null) {
+                tabs.setTopPadding(topPadding);
             }
-
+            if (animationsEnabled != null) {
+                tabs.setAnimationsEnabled(animationsEnabled);
+            }
+            if (resolvedValue != null) {
+                tabs.setSelectedValue(resolvedValue, false);
+            }
             if (onValueChangeListener != null) {
                 tabs.setOnValueChangeListener(onValueChangeListener);
             }

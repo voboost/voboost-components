@@ -1,9 +1,12 @@
 # Tabs Component
 
+[Screen](../screen/Screen.md) | **Tabs** | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Tabs.ru.md)
+
 ## Architecture
 
 - **[Tabs.java](Tabs.java)** — Java Custom View: vertical sidebar, animated selection, canvas rendering
-- **[Tabs.kt](Tabs.kt)** — Kotlin Compose wrapper
+- **[Tabs.compose.kt](Tabs.compose.kt)** — Kotlin Compose wrapper
 
 Vertical navigation sidebar with sliding selection indicator.
 
@@ -52,7 +55,7 @@ Tabs(
         TabItem("store", mapOf("en" to "Store", "ru" to "Магазин")),
         TabItem("settings", mapOf("en" to "Settings", "ru" to "Настройки"))
     ),
-    lang = Language.EN,
+    language = Language.EN,
     theme = Theme.FREE_LIGHT,
     value = selectedTab,
     onValueChange = { selectedTab = it }
@@ -73,15 +76,25 @@ void setLanguage(Language language)
 void setSelectedValue(String value)
 void setSelectedValue(String value, boolean triggerCallback)
 String getSelectedValue()
+int getSelectedIndex()                         // -1 if no match
 
 // State
 Theme getCurrentTheme()
 Language getCurrentLanguage()
-int getSidebarWidth()
+static int getSidebarWidth()                   // px; layout containers position content against this
+int getPaddingBottom()                         // auto: 25 if any tab has more=true, else 5
+int getTopPadding()
+void setTopPadding(int topPadding)             // px; triggers relayout
+
+// Animation
+void setAnimationsEnabled(boolean enabled)     // default true; false = jump without sliding
+boolean isAnimationsEnabled()
 
 // Events
 void setOnValueChangeListener(OnValueChangeListener listener)
 void setOnTabChangeListener(OnTabChangeListener listener)
+void addOnTabChangeListener(OnTabChangeListener listener)
+void removeOnTabChangeListener(OnTabChangeListener listener)
 
 interface OnValueChangeListener {
     void onValueChange(String value);
@@ -91,6 +104,13 @@ interface OnTabChangeListener {
     void onTabChanged(int newIndex);
 }
 ```
+
+`setOnTabChangeListener` owns the single consumer listener and replacing or clearing it does not
+affect observers registered through `addOnTabChangeListener`. Additional observers are multicast;
+adding the same listener instance twice is idempotent. Containers such as Screen use this channel
+without taking ownership of the consumer callback. A validated selection is published before
+listeners run, so a reentrant listener can make a newer selection without the outer dispatch
+overwriting it. Each dispatch uses a listener snapshot; add/remove operations affect later events.
 
 ### TabItem
 
@@ -106,7 +126,18 @@ String getText(String langCode)
 boolean isEnabled()
 int getMarginTop()
 boolean hasMore()
+boolean isSelected()
 ```
+
+`TabItem` captures an immutable label snapshot in the caller's iteration order. `getText` resolves
+the exact language code, then the first non-null label, then `""`; `value` remains an internal
+selection identifier and is never rendered as a localization fallback. `getLabel()` exposes the
+immutable snapshot, so later caller-map mutations cannot change displayed text.
+
+> Note: `isSelected()` returns `false` for any `TabItem` created with the plain `new TabItem(...)`
+> constructors. Only a `TabItem` built through `Builder.build()` carries a real `selected` flag
+> (stored on an anonymous subclass). Use `Tabs.Builder`, which reads `TabItem.isSelected()` to
+> auto-select the matching tab on `build()`.
 
 #### Builder
 
@@ -124,7 +155,7 @@ indicator is drawn from 30x30 PNG assets, with a separate pair per theme brightn
 dark themes use `Tabs_theme_dark.png` / `Tabs_theme_dark.Tabs_pressed.png` (copied byte-for-byte
 from the original Voyah `icon_menu_more_nor.png` / `icon_menu_more_pre.png`, gray+alpha);
 light themes use `Tabs_theme_light.png` / `Tabs_theme_light.Tabs_pressed.png` (from the Voyah
-`resc-defaulttheme-simple` light skin, RGBA with `#2D3442` matching the unselected text color).
+`resc-defaulttheme-simple` light skin, RGBA with `#2d3442` matching the unselected text color).
 When the user touches such a tab the indicator switches to the `*_pressed` variant — matches
 the original `state_pressed` behavior on the trailing icon. PNGs are loaded lazily from
 classpath alongside `Tabs.class`. The text and background of the tab itself do not change on
@@ -136,27 +167,119 @@ press — only the more-indicator does.
 @Composable
 fun Tabs(
     items: List<TabItem>,
-    lang: Language,
+    language: Language,
     theme: Theme,
     value: String,
     onValueChange: (String) -> Unit
 )
 ```
 
+### Builder API
+
+Fluent builder for constructing a fully-configured `Tabs` in one call (Tabs.java:933-1001).
+The builder defensively copies the supplied items list at the Builder boundary and rejects null
+context/theme/language/items and null item elements there. It resolves the effective selected
+value — an explicit `selectedValue(value)`, else the first `TabItem` whose `isSelected()` is
+`true` — before constructing or mutating any Tabs state.
+
+Entry point:
+
+```java
+static Tabs.Builder create(Context context, Theme theme, Language language, List<TabItem> items)
+```
+
+Example:
+
+```java
+Tabs tabs = Tabs.create(context, Theme.FREE_LIGHT, Language.EN, items)
+        .selectedValue("settings")
+        .topPadding(50)
+        .animationsEnabled(false)
+        .onValueChange(listener)
+        .onTabChange(tabListener)
+        .build();
+```
+
+`selectedValue(value)` is validated against the items at `build()`: an explicit value that
+matches no item throws `IllegalArgumentException` before any Tabs View state is mutated.
+`topPadding(px)` must be non-negative.
+
+Builder methods (all return `Builder`):
+
+| Method | Description |
+|--------|-------------|
+| `selectedValue(String)` | Value to auto-select (validated against items at `build()`) |
+| `topPadding(int)` | Top padding in px (non-negative); overrides default |
+| `animationsEnabled(boolean)` | Enables/disables the selection indicator animation |
+| `onValueChange(OnValueChangeListener)` | Value-change callback |
+| `onTabChange(OnTabChangeListener)` | Index-change callback |
+| `build()` | Returns configured `Tabs`; resolves the effective selected value before mutation |
+
+## Kotlin Tabs DSL (Layer 2)
+
+Kotlin View consumers get a two-phase `tabs { }` entry point in the shared
+`ru.voboost.components.dsl` package. Inputs are snapshotted and validated before any View is
+attached or any listener installed.
+
+```kotlin
+import ru.voboost.components.dsl.tabs
+
+val tabs = tabs(context, theme, language, items, selectedValue = "settings") {
+    topPadding(50)
+    animationsEnabled(false)
+}
+```
+
+Validation requires non-empty items, unique item values, a `selectedValue` that exists among
+them, and non-negative top padding; on failure the offending value or index is identified and
+the build aborts before any mutation. `TabsDsl` does not expose a mutable native `tabs`
+property.
+
 ## Implementation Details
 
-Animated selection indicator using `ValueAnimator`. State persistence via `onSaveInstanceState`/`onRestoreInstanceState`. Sizes in pixels (automotive requirement), defined in `TabsDimensions`.
+Animated selection indicator using `ValueAnimator` (400ms) with `OvershootInterpolator` (tension
+1.0). The sidebar, selection rectangle, and tab labels are drawn directly on the `Canvas` in
+`onDraw`. Sizes are in pixels (automotive requirement); all dimensions live as `public static
+final` constants in `TabsTheme` — there is no separate `TabsDimensions` class. Tabs does not
+persist its selection across configuration changes; the caller is responsible for restoring state
+(e.g. via the Compose `value` parameter or by calling `setSelectedValue`).
+
+### Selection state
+
+`selectedValue` always references an existing item value or is empty — it is never left as an
+orphan. `setSelectedValue` with an unknown value (no matching item) clears the selection to `""`
+and resets the indicator geometry (`animatedY`/`animatedYInitialized`) so a stale position cannot
+paint a ghost indicator; this orphan clear does not fire `OnValueChangeListener`. `setItems` that
+no longer contains the current value performs the same clear before layout, and an empty item list
+leaves the selection `""`. With duplicate item values, the FIRST matching item owns the indicator
+geometry. As defense-in-depth, `drawSelectionIndicator` also guards on `selectedIndex >= 0`, so no
+draw path can use stale coordinates.
+
+| Constant (TabsTheme) | Value |
+|----------------------|-------|
+| `SIDEBAR_WIDTH` | 340 |
+| `TAB_ITEM_HEIGHT` | 100 |
+| `MORE_SIZE` | 30 |
+| `ANIMATION_DURATION` | 400 |
 
 ## File Structure
 
 ```
 tabs/
-├── Tabs.java            # Core implementation
-├── Tabs.kt              # Compose wrapper
-├── TabItem.java         # Data model
-├── TabsTheme.java       # Theme colors and dimensions
-├── Tabs.md              # This doc
-└── Tabs.test/           # Tests
+├── Tabs.java                          # Core implementation
+├── Tabs.compose.kt                            # Compose wrapper
+├── TabItem.java                       # Data model
+├── TabsTheme.java                     # Theme colors and dimensions
+├── Tabs.md                            # This doc (English)
+├── Tabs.ru.md                         # Russian translation
+├── Tabs_theme_light.png               # Light more-indicator asset
+├── Tabs_theme_light.Tabs_pressed.png  # Light more-indicator (pressed)
+├── Tabs_theme_dark.png                # Dark more-indicator asset
+├── Tabs_theme_dark.Tabs_pressed.png   # Dark more-indicator (pressed)
+├── Tabs.test/
+│   ├── TabsTestUnit.java              # Unit tests
+│   └── TabsTestVisual.java            # Visual regression tests
+└── Tabs.screenshots/                  # Reference images
 ```
 
 ## Error Handling
@@ -173,12 +296,17 @@ Disabled tabs are ignored when selected via touch or `setSelectedValue()`.
 
 ## Themes
 
-| Enum | Style |
-|------|-------|
-| `Theme.FREE_LIGHT` | Light background + white selection |
-| `Theme.FREE_DARK` | Transparent background + dark selection |
-| `Theme.DREAMER_LIGHT` | Light gray background + white selection |
-| `Theme.DREAMER_DARK` | Dark background + dark gray selection |
+All variants use a transparent sidebar background; only the selection indicator and text colors
+differ.
+
+| Enum | Selected BG | Selected Text | Unselected Text |
+|------|-------------|---------------|-----------------|
+| `Theme.FREE_LIGHT` | `#bfffffff` (translucent white) | `#4099f3` | `#2d3442` |
+| `Theme.FREE_DARK` | `#23272f` | `#4099f3` | `#cacaca` |
+| `Theme.DREAMER_LIGHT` | `#ffffff` | `#1a1a1a` | `#2d3442` |
+| `Theme.DREAMER_DARK` | `#2a2a2a` | `#ffffff` | `#888888` |
+
+Colors defined in [TabsTheme.java](TabsTheme.java).
 
 ## Disabled Tabs
 

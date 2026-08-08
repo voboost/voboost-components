@@ -2,6 +2,8 @@ package ru.voboost.components.tabs;
 
 import androidx.annotation.NonNull;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -90,7 +92,7 @@ public class TabItem {
         }
 
         this.value = value;
-        this.label = label;
+        this.label = Collections.unmodifiableMap(new LinkedHashMap<>(label));
         this.enabled = enabled;
         this.marginTop = marginTop;
         this.more = more;
@@ -108,7 +110,7 @@ public class TabItem {
     /**
      * Returns the Map of localized labels.
      *
-     * @return Map of language code to label text
+     * @return immutable stable-order Map of language code to label text
      */
     public Map<String, String> getLabel() {
         return label;
@@ -118,12 +120,19 @@ public class TabItem {
      * Returns the label text for the specified language.
      *
      * @param languageCode the language code (e.g., "en", "ru")
-     * @return the label text, or the value if no label exists for the language
+     * @return the exact label, or the first label in iteration order when the language is missing
      */
     public String getText(String languageCode) {
-        String text = label.get(languageCode);
-
-        return text != null ? text : value;
+        String text = languageCode != null ? label.get(languageCode) : null;
+        if (text == null) {
+            for (String value : label.values()) {
+                if (value != null) {
+                    text = value;
+                    break;
+                }
+            }
+        }
+        return text != null ? text : "";
     }
 
     /**
@@ -231,7 +240,7 @@ public class TabItem {
                 throw new IllegalArgumentException("TabItem label cannot be null or empty");
             }
             this.value = value;
-            this.label = label;
+            this.label = Collections.unmodifiableMap(new LinkedHashMap<>(label));
         }
 
         /**
