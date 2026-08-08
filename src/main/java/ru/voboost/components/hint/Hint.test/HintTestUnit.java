@@ -3,6 +3,8 @@ package ru.voboost.components.hint;
 import static org.junit.Assert.*;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.view.View;
 
 import org.junit.Before;
@@ -13,6 +15,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import ru.voboost.components.i18n.Language;
@@ -71,6 +75,8 @@ public class HintTestUnit {
 
     @Test
     public void testSetTextNullDoesNotCrash() {
+        hint.setLanguage(Language.EN);
+        hint.setText(Map.of("en", "Old text"));
         hint.setText(null);
         hint.measure(
                 View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
@@ -78,6 +84,8 @@ public class HintTestUnit {
         );
         assertEquals("Height should be 0 with no text",
                 0, hint.getMeasuredHeight());
+        assertEquals("", hint.getDisplayTextForTest());
+        assertTrue(hint.getWrappedLinesForTest().isEmpty());
     }
 
     @Test
@@ -121,6 +129,11 @@ public class HintTestUnit {
         assertEquals(Language.RU, hint.getCurrentLanguage());
     }
 
+    @Test(expected = IllegalArgumentException.class)
+    public void testSetLanguageNull() {
+        hint.setLanguage(null);
+    }
+
     @Test
     public void testLanguageSwitchResolvesText() {
         Map<String, String> text = new HashMap<>();
@@ -148,7 +161,7 @@ public class HintTestUnit {
 
     @Test
     public void testFallbackToFirstEntryWhenLanguageMissing() {
-        Map<String, String> text = new HashMap<>();
+        Map<String, String> text = new LinkedHashMap<>();
         text.put("ru", "Только русский");
         hint.setLanguage(Language.EN); // No "en" entry
         hint.setText(text);
@@ -156,8 +169,33 @@ public class HintTestUnit {
                 View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
         );
-        assertTrue("Should fall back to first available entry",
+        assertTrue("Should fall back to first non-null stable entry",
                 hint.getMeasuredHeight() > 0);
+        assertEquals("Только русский", hint.getDisplayTextForTest());
+    }
+
+    @Test
+    public void testUnsetLanguageUsesFirstEntryInsteadOfEnglishPreference() {
+        Map<String, String> text = new LinkedHashMap<>();
+        text.put("ru", "Первый");
+        text.put("en", "English");
+
+        hint.setText(text);
+
+        assertEquals("Первый", hint.getDisplayTextForTest());
+    }
+
+    @Test
+    public void testTextMapIsDefensivelyCopied() {
+        Map<String, String> text = new LinkedHashMap<>();
+        text.put("ru", "Original");
+        hint.setLanguage(Language.EN);
+        hint.setText(text);
+
+        text.put("ru", "Mutated");
+        hint.setLanguage(Language.RU);
+
+        assertEquals("Original", hint.getDisplayTextForTest());
     }
 
     // ============================================================
@@ -300,5 +338,48 @@ public class HintTestUnit {
         assertEquals("Re-measuring same input must yield same height",
                 firstHeight, secondHeight);
         assertTrue("Height must be positive for non-empty text", firstHeight > 0);
+    }
+
+    @Test
+    public void testMeasureAndDrawShareExplicitNewlineAndFinalLineLayout() {
+        hint.setLanguage(Language.EN);
+        hint.setText(Map.of("en", "first\nsecond\nthird\n"));
+        hint.measure(
+                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
+        hint.layout(0, 0, hint.getMeasuredWidth(), hint.getMeasuredHeight());
+        List<String> measuredLines = hint.getWrappedLinesForTest();
+
+        assertEquals(java.util.Arrays.asList("first", "second", "third", ""), measuredLines);
+        int expectedHeight = HintTheme.PADDING_TOP_PX
+                + (int) (measuredLines.size() * HintTheme.TEXT_SIZE_PX * 1.3f)
+                + HintTheme.PADDING_BOTTOM_PX;
+        assertEquals(expectedHeight, hint.getMeasuredHeight());
+        assertEquals(
+                HintTheme.PADDING_TOP_PX + HintTheme.TEXT_SIZE_PX,
+                hint.getFirstBaselineForTest(),
+                0f);
+
+        class RecordingCanvas extends Canvas {
+            final List<String> drawnLines = new java.util.ArrayList<>();
+
+            RecordingCanvas(Bitmap bitmap) {
+                super(bitmap);
+            }
+
+            @Override
+            public void drawText(String text, float x, float y, android.graphics.Paint paint) {
+                drawnLines.add(text);
+                super.drawText(text, x, y, paint);
+            }
+        }
+        Bitmap bitmap = Bitmap.createBitmap(800, Math.max(1, hint.getMeasuredHeight()),
+                Bitmap.Config.ARGB_8888);
+        RecordingCanvas canvas = new RecordingCanvas(bitmap);
+        hint.draw(canvas);
+        assertSame(measuredLines, hint.getWrappedLinesForTest());
+        assertEquals("third", hint.getWrappedLinesForTest().get(2));
+        assertEquals(java.util.Arrays.asList("first", "second", "third", ""),
+                canvas.drawnLines);
     }
 }

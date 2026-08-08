@@ -6,7 +6,10 @@ import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.View;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import ru.voboost.components.font.Font;
@@ -26,20 +29,21 @@ import ru.voboost.components.theme.Theme;
  * Hint hint = new Hint(context);
  * hint.setTheme(Theme.FREE_DARK);
  * hint.setLanguage(Language.EN);
- * hint.setText(mapOf("en", "Stop all apps", "ru", "Ostanovit"));
+ * hint.setText(Map.of("en", "Stop all apps", "ru", "Ostanovit"));
  * section.addView(hint);
  * </pre>
  */
 public class Hint extends View implements IThemable, ILocalizable {
 
     // State
-    private Map<String, String> textMap = new HashMap<>();
+    private Map<String, String> textMap = Collections.emptyMap();
     private Theme currentTheme;
     private Language currentLanguage;
 
     // Rendering
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private String displayText = "";
+    private List<String> wrappedLines = Collections.emptyList();
     private int computedHeight = 0;
 
     public Hint(Context context) {
@@ -69,12 +73,15 @@ public class Hint extends View implements IThemable, ILocalizable {
     /**
      * Sets the localized text map. Key is language code ("en", "ru").
      *
-     * @param textMap localized text entries
+     * The map is defensively copied in iteration order. Null or empty input clears all text and
+     * cached line layout.
+     *
+     * @param textMap localized text entries, or null to clear
      */
     public void setText(Map<String, String> textMap) {
-        if (textMap != null) {
-            this.textMap = textMap;
-        }
+        this.textMap = textMap == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(textMap));
         resolveText();
         invalidate();
         requestLayout();
@@ -92,6 +99,11 @@ public class Hint extends View implements IThemable, ILocalizable {
     }
 
     @Override
+    public Theme getCurrentTheme() {
+        return currentTheme;
+    }
+
+    @Override
     public void propagateTheme(Theme theme) {
         setTheme(theme);
     }
@@ -100,8 +112,12 @@ public class Hint extends View implements IThemable, ILocalizable {
     // ILocalizable
     // ============================================================
 
+    /** Sets the requested language and recomputes text; null is rejected. */
     @Override
     public void setLanguage(Language language) {
+        if (language == null) {
+            throw new IllegalArgumentException("Language cannot be null");
+        }
         this.currentLanguage = language;
         resolveText();
         invalidate();
@@ -125,16 +141,18 @@ public class Hint extends View implements IThemable, ILocalizable {
     private void resolveText() {
         if (textMap == null || textMap.isEmpty()) {
             displayText = "";
+            wrappedLines = Collections.emptyList();
             return;
         }
-        String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
-        displayText = textMap.get(langCode);
-        if (displayText == null && !textMap.isEmpty()) {
-            displayText = textMap.values().iterator().next();
+        String langCode = currentLanguage != null ? currentLanguage.getCode() : null;
+        displayText = langCode != null ? textMap.get(langCode) : null;
+        if (displayText == null) {
+            displayText = firstNonNull(textMap);
         }
         if (displayText == null) {
             displayText = "";
         }
+        wrappedLines = Collections.emptyList();
         textPaint.setTypeface(Font.getRegular(getContext()));
     }
 
@@ -146,21 +164,18 @@ public class Hint extends View implements IThemable, ILocalizable {
         }
 
         if (displayText.isEmpty()) {
+            wrappedLines = Collections.emptyList();
             computedHeight = 0;
         } else {
             float textWidth = width - getPaddingLeft() - getPaddingRight();
             if (textWidth < 0) {
                 textWidth = width;
             }
-            float textLength = textPaint.measureText(displayText);
-            int lines = 1;
-            if (textLength > textWidth && textWidth > 0) {
-                lines = (int) Math.ceil(textLength / textWidth);
-            }
+            wrappedLines = wrapLines(displayText, textWidth);
 
             float lineHeight = HintTheme.TEXT_SIZE_PX * 1.3f;
             computedHeight = HintTheme.PADDING_TOP_PX
-                    + (int) (lines * lineHeight)
+                    + (int) (wrappedLines.size() * lineHeight)
                     + HintTheme.PADDING_BOTTOM_PX;
         }
 
@@ -176,25 +191,82 @@ public class Hint extends View implements IThemable, ILocalizable {
         }
 
         float x = getPaddingLeft();
-        float y = getPaddingTop() + HintTheme.TEXT_SIZE_PX;
+        float y = getFirstBaseline();
 
-        float maxWidth = getWidth() - getPaddingLeft() - getPaddingRight();
         float lineHeight = HintTheme.TEXT_SIZE_PX * 1.3f;
 
-        String remaining = displayText;
-        while (!remaining.isEmpty() && y < getHeight()) {
-            int breakIndex = textPaint.breakText(remaining, true, maxWidth, null);
-            if (breakIndex <= 0) {
+        for (String line : wrappedLines) {
+            if (y >= getHeight()) {
                 break;
             }
-            int lastSpace = remaining.lastIndexOf(' ', breakIndex);
-            if (lastSpace > 0 && lastSpace < breakIndex && breakIndex < remaining.length()) {
-                breakIndex = lastSpace + 1;
-            }
-            String line = remaining.substring(0, breakIndex).trim();
             canvas.drawText(line, x, y, textPaint);
-            remaining = remaining.substring(breakIndex).trim();
             y += lineHeight;
         }
+    }
+
+    private List<String> wrapLines(String text, float maxWidth) {
+        List<String> lines = new ArrayList<>();
+        String[] paragraphs = text.split("\\n", -1);
+        for (String paragraph : paragraphs) {
+            if (paragraph.isEmpty()) {
+                lines.add("");
+                continue;
+            }
+            String remaining = paragraph;
+            while (!remaining.isEmpty()) {
+                int breakIndex = maxWidth > 0
+                        ? textPaint.breakText(remaining, true, maxWidth, null)
+                        : remaining.length();
+                if (breakIndex <= 0) {
+                    breakIndex = 1;
+                }
+                if (breakIndex >= remaining.length()) {
+                    lines.add(remaining);
+                    break;
+                }
+                int lastSpace = remaining.lastIndexOf(' ', breakIndex - 1);
+                if (lastSpace > 0) {
+                    lines.add(remaining.substring(0, lastSpace));
+                    remaining = trimLeadingWhitespace(remaining.substring(lastSpace + 1));
+                } else {
+                    lines.add(remaining.substring(0, breakIndex));
+                    remaining = remaining.substring(breakIndex);
+                }
+            }
+        }
+        return Collections.unmodifiableList(lines);
+    }
+
+    private static String trimLeadingWhitespace(String value) {
+        int index = 0;
+        while (index < value.length() && Character.isWhitespace(value.charAt(index))) {
+            index++;
+        }
+        return value.substring(index);
+    }
+
+    private static String firstNonNull(Map<String, String> values) {
+        for (String value : values.values()) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    String getDisplayTextForTest() {
+        return displayText;
+    }
+
+    List<String> getWrappedLinesForTest() {
+        return wrappedLines;
+    }
+
+    float getFirstBaselineForTest() {
+        return getFirstBaseline();
+    }
+
+    private static float getFirstBaseline() {
+        return HintTheme.PADDING_TOP_PX + HintTheme.TEXT_SIZE_PX;
     }
 }
