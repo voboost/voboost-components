@@ -1,11 +1,14 @@
 # Text Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | **Text** | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Text.ru.md)
+
 ## Architecture
 
 - **[Text.java](Text.java)** — Extended platform `TextView`: native text rendering, robust sizing, and theming integration
-- **[Text.kt](Text.kt)** — Kotlin Compose wrapper + `TextData` model
+- **[Text.compose.kt](Text.compose.kt)** — Kotlin Compose wrapper + `TextData` model
 
-Java handles all logic. Kotlin wrapper bridges to Compose.
+Java handles all logic. Kotlin wrapper bridges to Compose. `Text` implements `IThemable` (`propagateTheme(Theme)`, [Text.java:99](Text.java)) and `ILocalizable` (`propagateLanguage(Language)`, [Text.java:122](Text.java)) — leaf methods with no children to propagate to.
 
 ## Usage
 
@@ -52,7 +55,7 @@ Text(
 // Localized
 Text(
     text = TextData("settings", mapOf(Language.EN to "Settings", Language.RU to "Настройки")),
-    lang = Language.EN,
+    language = Language.EN,
     theme = Theme.FREE_LIGHT,
     role = TextRole.TITLE
 )
@@ -64,19 +67,24 @@ Text(
 
 ```java
 // Text content
-void setText(String text)
-void setText(Map<Language, String> localizedText)
+void setText(Map<Language, String> localizedText)  // OWN setter: localized map
+void setText(String text)                          // inherited from TextView (plain string)
 String getText()
 
 // Theme and role
-void setTheme(Theme theme)
+void setTheme(Theme theme)            // throws IllegalArgumentException if null
 Theme getTheme()
-void setRole(TextRole role)          // TextRole.CONTROL, TextRole.TITLE
+void setRole(TextRole role)           // throws IllegalArgumentException if null; TextRole.CONTROL, TextRole.TITLE
 TextRole getRole()
 
 // Localization
-void setLanguage(Language language)
+void setLanguage(Language language)  // throws IllegalArgumentException if null
 Language getLanguage()
+Language getCurrentLanguage()        // ILocalizable override (same value as getLanguage())
+
+// Interface hooks (leaf component — no propagation)
+void propagateTheme(Theme theme)     // IThemable: no-op
+void propagateLanguage(Language lang) // ILocalizable: no-op
 ```
 
 ### Compose Wrapper
@@ -86,7 +94,7 @@ Language getLanguage()
 @Composable
 fun Text(
     text: TextData,
-    lang: Language,
+    language: Language,
     theme: Theme,
     role: TextRole = TextRole.CONTROL,
     onViewCreated: ((Text) -> Unit)? = null
@@ -105,13 +113,23 @@ fun Text(
 ### TextData (Kotlin)
 
 ```kotlin
-data class TextData(
+class TextData(
     val value: String,
     val label: Map<Language, String>
 ) {
-    fun getText(lang: Language): String
+    fun getText(language: Language): String
 }
 ```
+
+`TextData` validates its arguments and throws `IllegalArgumentException` if `value` is blank/empty,
+if `label` is empty, or if a Java caller supplies a null label value. It stores an immutable
+iteration-ordered snapshot of `label`.
+
+Localized resolution always assigns a result: exact language first, otherwise the first non-null
+value in captured iteration order, otherwise `""`. Null or empty localized input clears rendered
+text instead of retaining an earlier value. A plain `setText(String)` exits localized mode, so later
+language changes do not overwrite it; calling the localized setter enters localized mode again.
+The internal `TextData.value` is never displayed as a localization fallback.
 
 ### TextRole
 
@@ -125,16 +143,21 @@ enum TextRole {
 }
 ```
 
-Role determines both visual appearance (size + weight) and color. Colors are defined per role × theme in [TextTheme.java](TextTheme.java).
+| Role | Size (px) | Weight | Use |
+|------|-----------|--------|-----|
+| `TextRole.CONTROL` | 24 | 500 (medium) | Radio buttons, tabs, other UI controls |
+| `TextRole.TITLE` | 32 | 600 (semi-bold) | Section headers, prominent text |
+
+Weight >= 600 selects a bold typeface (`Font.getBold`); otherwise a regular typeface (`Font.getRegular`). Role determines both visual appearance (size + weight) and color. Colors are defined per role x theme in [TextTheme.java](TextTheme.java).
 
 ## Themes
 
-| Enum                  | Style                  |
+| Enum | Style |
 |-----------------------|------------------------|
-| `Theme.FREE_LIGHT`    | Dark text on light bg  |
-| `Theme.FREE_DARK`     | Light text on dark bg  |
-| `Theme.DREAMER_LIGHT` | Dark text on light bg  |
-| `Theme.DREAMER_DARK`  | Light text on dark bg  |
+| `Theme.FREE_LIGHT` | Dark text on light bg |
+| `Theme.FREE_DARK` | Light text on dark bg |
+| `Theme.DREAMER_LIGHT` | Dark text on light bg |
+| `Theme.DREAMER_DARK` | Light text on dark bg |
 
 ## Rendering
 
@@ -145,10 +168,11 @@ Native Android text rendering via the platform `TextView`. Avoids custom Canvas 
 ```
 text/
 ├── Text.java              # Core implementation
-├── Text.kt                # Compose wrapper + TextData
+├── Text.compose.kt                # Compose wrapper + TextData
 ├── TextRole.java          # CONTROL / TITLE enum
 ├── TextTheme.java         # Theme colors per role
-├── Text.md                # This doc
+├── Text.md                # This doc (English)
+├── Text.ru.md             # Russian translation
 └── Text.test/             # Tests
 ```
 

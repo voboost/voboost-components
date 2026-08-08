@@ -3,6 +3,7 @@ package ru.voboost.components.text;
 import static org.junit.Assert.*;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import android.content.Context;
@@ -269,22 +270,22 @@ public class TextTestUnit {
         textView.setLanguage(Language.EN);
         assertEquals("Should display English for EN language", "English Only", textView.getText().toString());
 
-        // Should keep existing text when switching to RU (not available)
+        // Missing RU resolves from the captured map instead of retaining incidental prior state.
         textView.setLanguage(Language.RU);
         assertEquals(
-                "Should keep existing text for missing language",
+                "Missing language should use the first stable localized value",
                 "English Only",
                 textView.getText().toString());
     }
 
     @Test
     public void testEmptyLocalizedText() {
-        // Test with empty localized text map
+        textView.setText("Old text");
         Map<Language, String> emptyText = new HashMap<>();
         textView.setText(emptyText);
 
-        // Should keep existing text (empty by default)
-        assertEquals("Should keep existing text for empty map", "", textView.getText() != null ? textView.getText().toString() : "");
+        assertEquals("Empty localized map must clear stale text", "",
+                textView.getText() != null ? textView.getText().toString() : "");
     }
 
     @Test
@@ -295,8 +296,77 @@ public class TextTestUnit {
         // Then set null localized text
         textView.setText((Map<Language, String>) null);
 
-        // Should keep existing text
-        assertEquals("Should keep existing text for null map", "Initial Text", textView.getText().toString());
+        assertEquals("Null localized map must clear stale plain text", "", textView.getText().toString());
+    }
+
+    @Test
+    public void testFreshMissingLanguageUsesFirstStableValue() {
+        Map<Language, String> russianOnly = new LinkedHashMap<>();
+        russianOnly.put(Language.RU, "Русский");
+
+        textView.setText(russianOnly);
+        textView.setLanguage(Language.EN);
+
+        assertEquals("Русский", textView.getText().toString());
+    }
+
+    @Test
+    public void testMissingLanguageReplacesPriorExactText() {
+        textView.setLanguage(Language.EN);
+        textView.setText(localizedText);
+        Map<Language, String> russianOnly = new LinkedHashMap<>();
+        russianOnly.put(Language.RU, "Новый русский");
+
+        textView.setText(russianOnly);
+
+        assertEquals("Новый русский", textView.getText().toString());
+    }
+
+    @Test
+    public void testPlainSetterExitsLocalizedModeUntilLocalizedSetterReturns() {
+        textView.setLanguage(Language.EN);
+        textView.setText(localizedText);
+
+        textView.setText("Plain");
+        textView.setLanguage(Language.RU);
+        assertEquals("Plain", textView.getText().toString());
+
+        textView.setText(localizedText);
+        assertEquals("Тестовый Текст", textView.getText().toString());
+    }
+
+    @Test
+    public void testLocalizedInputAndTextDataAreDefensivelyCopied() {
+        Map<Language, String> labels = new LinkedHashMap<>();
+        labels.put(Language.RU, "Original");
+        textView.setLanguage(Language.EN);
+        textView.setText(labels);
+        TextData data = new TextData("internal-id", labels);
+
+        labels.put(Language.RU, "Mutated");
+
+        assertEquals("Original", textView.getText().toString());
+        assertEquals("Original", data.getText(Language.EN));
+        try {
+            data.getLabel().put(Language.EN, "Injected");
+            fail("TextData labels must be immutable");
+        } catch (UnsupportedOperationException expected) {
+            // Expected.
+        }
+    }
+
+    @Test
+    public void testTextDataRejectsJavaNullLabelValue() {
+        Map<Language, String> labels = new LinkedHashMap<>();
+        labels.put(Language.RU, null);
+        labels.put(Language.EN, "English");
+
+        try {
+            new TextData("internal-id", labels);
+            fail("TextData must reject null label values");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("Text labels cannot contain null values", expected.getMessage());
+        }
     }
 
 }

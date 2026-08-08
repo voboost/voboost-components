@@ -1,355 +1,283 @@
 package ru.voboost.components.text;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
+import static com.github.takahirom.roborazzi.RoborazziKt.captureRoboImage;
 
+import android.app.Activity;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import android.view.View;
+import android.widget.FrameLayout;
+
+import com.github.takahirom.roborazzi.RoborazziOptions;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestName;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.Theme;
 
 /**
- * Visual regression tests for Text component Java implementation.
- * Tests visual appearance across different themes, roles, languages, and content variations.
+ * Visual regression tests for Text component Java implementation using Roborazzi.
+ *
+ * <p>
+ * Captures the {@link Text} (a platform {@link android.widget.TextView} subclass) in an
+ * Activity-hosted FrameLayout at the automotive 1920x720 configuration, across roles
+ * (CONTROL/TITLE), all four themes, both languages (EN/RU), and short/medium/long content.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {33})
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(
+        sdk = {33},
+        qualifiers = "w1920dp-h720dp-land-mdpi")
 public class TextTestVisual {
 
-    private Context context;
-    private static final int SCREENSHOT_WIDTH = 400;
-    private static final int SCREENSHOT_HEIGHT = 100;
-    private static final String SCREENSHOT_DIR =
-            "src/main/java/ru/voboost/components/text/Text.screenshots/";
+    private static final String SCREENSHOT_BASE_PATH =
+            "src/main/java/ru/voboost/components/text/Text.screenshots";
 
-    // Test data
-    private Map<Language, String> localizedText;
-    private String shortText = "Short";
-    private String mediumText = "Medium Length Text";
-    private String longText =
-            "This is a very long text that should test text rendering and wrapping capabilities";
+    private static final int SCREEN_WIDTH = 1920;
+    private static final int SCREEN_HEIGHT = 720;
+
+    @Rule
+    public TestName testName = new TestName();
+
+    private Context context;
+    private FrameLayout container;
 
     @Before
     public void setUp() {
-        context = RuntimeEnvironment.getApplication();
-
-        // Create test localized text
-        localizedText = new HashMap<>();
-        localizedText.put(Language.EN, "Test Text");
-        localizedText.put(Language.RU, "Тестовый Текст");
+        // Create an Activity to attach views to (required for Roborazzi screenshot capture)
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        controller.create().start().resume();
+        Activity activity = controller.get();
+        context = activity;
+        container = new FrameLayout(context);
+        activity.setContentView(container);
     }
 
-    @Test
-    public void testTextControlRoleFreeLight() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Control Text");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_control_free_light_en.png");
-    }
-
-    @Test
-    public void testTextControlRoleFreeLightRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Текст Управления");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_control_free_light_ru.png");
-    }
-
-    @Test
-    public void testTextControlRoleFreeDark() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Control Text");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_DARK);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_control_free_dark_en.png");
-    }
-
-    @Test
-    public void testTextControlRoleFreeDarkRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Текст Управления");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_DARK);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_control_free_dark_ru.png");
-    }
-
-    @Test
-    public void testTextControlRoleDreamerLight() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Control Text");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.DREAMER_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_control_dreamer_light_en.png");
-    }
-
-    @Test
-    public void testTextControlRoleDreamerLightRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Текст Управления");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.DREAMER_LIGHT);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_control_dreamer_light_ru.png");
-    }
-
-    @Test
-    public void testTextControlRoleDreamerDark() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Control Text");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.DREAMER_DARK);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_control_dreamer_dark_en.png");
-    }
-
-    @Test
-    public void testTextControlRoleDreamerDarkRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Текст Управления");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.DREAMER_DARK);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_control_dreamer_dark_ru.png");
-    }
-
-    @Test
-    public void testTextTitleRoleFreeLight() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Title Text");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_title_free_light_en.png");
-    }
-
-    @Test
-    public void testTextTitleRoleFreeLightRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Заголовок");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_title_free_light_ru.png");
-    }
-
-    @Test
-    public void testTextTitleRoleFreeDark() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Title Text");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.FREE_DARK);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_title_free_dark_en.png");
-    }
-
-    @Test
-    public void testTextTitleRoleFreeDarkRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Заголовок");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.FREE_DARK);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_title_free_dark_ru.png");
-    }
-
-    @Test
-    public void testTextTitleRoleDreamerLight() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Title Text");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.DREAMER_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_title_dreamer_light_en.png");
-    }
-
-    @Test
-    public void testTextTitleRoleDreamerLightRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Заголовок");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.DREAMER_LIGHT);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_title_dreamer_light_ru.png");
-    }
-
-    @Test
-    public void testTextTitleRoleDreamerDark() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Title Text");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.DREAMER_DARK);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_title_dreamer_dark_en.png");
-    }
-
-    @Test
-    public void testTextTitleRoleDreamerDarkRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Заголовок");
-        textView.setRole(TextRole.TITLE);
-        textView.setTheme(Theme.DREAMER_DARK);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_title_dreamer_dark_ru.png");
-    }
-
-    @Test
-    public void testTextLocalizedEnglish() throws IOException {
-        Text textView = new Text(context);
-        textView.setText(localizedText);
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_localized_en.png");
-    }
-
-    @Test
-    public void testTextLocalizedRussian() throws IOException {
-        Text textView = new Text(context);
-        textView.setText(localizedText);
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.RU);
-
-        captureScreenshot(textView, "text_localized_ru.png");
-    }
-
-    @Test
-    public void testTextShortContent() throws IOException {
-        Text textView = new Text(context);
-        textView.setText(shortText);
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_short_content.png");
-    }
-
-    @Test
-    public void testTextMediumContent() throws IOException {
-        Text textView = new Text(context);
-        textView.setText(mediumText);
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_medium_content.png");
-    }
-
-    @Test
-    public void testTextLongContent() throws IOException {
-        Text textView = new Text(context);
-        textView.setText(longText);
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        // Use larger canvas for long text
-        captureScreenshot(textView, "text_long_content.png", 800, 150);
-    }
-
-    @Test
-    public void testTextEmpty() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_empty.png");
-    }
-
-    @Test
-    public void testTextSpecialCharacters() throws IOException {
-        Text textView = new Text(context);
-        textView.setText("Special: !@#$%^&*()");
-        textView.setRole(TextRole.CONTROL);
-        textView.setTheme(Theme.FREE_LIGHT);
-        textView.setLanguage(Language.EN);
-
-        captureScreenshot(textView, "text_special_chars.png");
+    private String getScreenshotPath() {
+        return SCREENSHOT_BASE_PATH + "/" + testName.getMethodName() + ".png";
     }
 
     /**
-     * Capture a screenshot of the Text component and save it to the screenshots directory.
+     * Builds, attaches and lays out a Text view for capture.
+     *
+     * @param role     CONTROL or TITLE
+     * @param theme    one of the four themes
+     * @param language EN or RU
+     * @param content  text to render
      */
-    private void captureScreenshot(Text textView, String filename) throws IOException {
-        captureScreenshot(textView, filename, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT);
+    private Text createText(TextRole role, Theme theme, Language language, String content) {
+        Text textView = new Text(context);
+        textView.setText(content);
+        textView.setRole(role);
+        textView.setTheme(theme);
+        textView.setLanguage(language);
+
+        container.addView(textView);
+
+        int widthSpec = View.MeasureSpec.makeMeasureSpec(SCREEN_WIDTH, View.MeasureSpec.EXACTLY);
+        int heightSpec = View.MeasureSpec.makeMeasureSpec(SCREEN_HEIGHT, View.MeasureSpec.EXACTLY);
+        container.measure(widthSpec, heightSpec);
+        container.layout(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+        return textView;
     }
 
-    /**
-     * Capture a screenshot of the Text component with custom dimensions and save it.
-     */
-    private void captureScreenshot(Text textView, String filename, int width, int height)
-            throws IOException {
-        // Measure the view
-        textView.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        textView.layout(0, 0, width, height);
+    private Map<Language, String> localizedMap(String en, String ru) {
+        Map<Language, String> map = new HashMap<>();
+        map.put(Language.EN, en);
+        map.put(Language.RU, ru);
+        return map;
+    }
 
-        // Create a bitmap and canvas
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
+    // ============================================================
+    // CONTROL ROLE — ALL THEMES, EN
+    // ============================================================
 
-        // Draw background
-        Paint backgroundPaint = new Paint();
-        backgroundPaint.setColor(Color.WHITE);
-        canvas.drawRect(0, 0, width, height, backgroundPaint);
+    @Test
+    public void text_control_free_dark_en() {
+        createText(TextRole.CONTROL, Theme.FREE_DARK, Language.EN, "Control Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
 
-        // Draw the text view
-        textView.draw(canvas);
+    @Test
+    public void text_control_free_light_en() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.EN, "Control Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
 
-        // Save the bitmap
-        File screenshotDir = new File(SCREENSHOT_DIR);
-        if (!screenshotDir.exists()) {
-            screenshotDir.mkdirs();
-        }
+    @Test
+    public void text_control_dreamer_dark_en() {
+        createText(TextRole.CONTROL, Theme.DREAMER_DARK, Language.EN, "Control Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
 
-        File file = new File(screenshotDir, filename);
-        FileOutputStream out = new FileOutputStream(file);
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-        out.close();
+    @Test
+    public void text_control_dreamer_light_en() {
+        createText(TextRole.CONTROL, Theme.DREAMER_LIGHT, Language.EN, "Control Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
 
-        // Clean up
-        bitmap.recycle();
+    // ============================================================
+    // CONTROL ROLE — ALL THEMES, RU
+    // ============================================================
+
+    @Test
+    public void text_control_free_dark_ru() {
+        createText(TextRole.CONTROL, Theme.FREE_DARK, Language.RU, "Текст Управления");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_control_free_light_ru() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.RU, "Текст Управления");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_control_dreamer_dark_ru() {
+        createText(TextRole.CONTROL, Theme.DREAMER_DARK, Language.RU, "Текст Управления");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_control_dreamer_light_ru() {
+        createText(TextRole.CONTROL, Theme.DREAMER_LIGHT, Language.RU, "Текст Управления");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    // ============================================================
+    // TITLE ROLE — ALL THEMES, EN
+    // ============================================================
+
+    @Test
+    public void text_title_free_dark_en() {
+        createText(TextRole.TITLE, Theme.FREE_DARK, Language.EN, "Title Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_title_free_light_en() {
+        createText(TextRole.TITLE, Theme.FREE_LIGHT, Language.EN, "Title Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_title_dreamer_dark_en() {
+        createText(TextRole.TITLE, Theme.DREAMER_DARK, Language.EN, "Title Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_title_dreamer_light_en() {
+        createText(TextRole.TITLE, Theme.DREAMER_LIGHT, Language.EN, "Title Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    // ============================================================
+    // TITLE ROLE — ALL THEMES, RU
+    // ============================================================
+
+    @Test
+    public void text_title_free_dark_ru() {
+        createText(TextRole.TITLE, Theme.FREE_DARK, Language.RU, "Заголовок");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_title_free_light_ru() {
+        createText(TextRole.TITLE, Theme.FREE_LIGHT, Language.RU, "Заголовок");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_title_dreamer_dark_ru() {
+        createText(TextRole.TITLE, Theme.DREAMER_DARK, Language.RU, "Заголовок");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_title_dreamer_light_ru() {
+        createText(TextRole.TITLE, Theme.DREAMER_LIGHT, Language.RU, "Заголовок");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    // ============================================================
+    // LOCALIZED TEXT MAP
+    // ============================================================
+
+    @Test
+    public void text_localized_en() {
+        Text textView = new Text(context);
+        textView.setText(localizedMap("Test Text", "Тестовый Текст"));
+        textView.setRole(TextRole.CONTROL);
+        textView.setTheme(Theme.FREE_LIGHT);
+        textView.setLanguage(Language.EN);
+        container.addView(textView);
+        int w = View.MeasureSpec.makeMeasureSpec(SCREEN_WIDTH, View.MeasureSpec.EXACTLY);
+        int h = View.MeasureSpec.makeMeasureSpec(SCREEN_HEIGHT, View.MeasureSpec.EXACTLY);
+        container.measure(w, h);
+        container.layout(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_localized_ru() {
+        Text textView = new Text(context);
+        textView.setText(localizedMap("Test Text", "Тестовый Текст"));
+        textView.setRole(TextRole.CONTROL);
+        textView.setTheme(Theme.FREE_LIGHT);
+        textView.setLanguage(Language.RU);
+        container.addView(textView);
+        int w = View.MeasureSpec.makeMeasureSpec(SCREEN_WIDTH, View.MeasureSpec.EXACTLY);
+        int h = View.MeasureSpec.makeMeasureSpec(SCREEN_HEIGHT, View.MeasureSpec.EXACTLY);
+        container.measure(w, h);
+        container.layout(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    // ============================================================
+    // CONTENT LENGTH VARIATIONS
+    // ============================================================
+
+    @Test
+    public void text_short_content() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.EN, "Short");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_medium_content() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.EN, "Medium Length Text");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_long_content() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.EN,
+                "This is a very long text that should test text rendering and wrapping capabilities");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_empty() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.EN, "");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
+    }
+
+    @Test
+    public void text_special_chars() {
+        createText(TextRole.CONTROL, Theme.FREE_LIGHT, Language.EN, "Special: !@#$%^&*()");
+        captureRoboImage(container, getScreenshotPath(), new RoborazziOptions());
     }
 }

@@ -1,5 +1,7 @@
 package ru.voboost.components.text;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import android.content.Context;
@@ -30,6 +32,7 @@ public class Text extends TextView implements IThemable, ILocalizable {
     private Theme theme;
     private Language language;
     private boolean isInitializing = true;
+    private boolean applyingLocalizedText;
 
     public Text(Context context) {
         super(context);
@@ -54,15 +57,23 @@ public class Text extends TextView implements IThemable, ILocalizable {
     /**
      * Sets localized text.
      *
-     * @param localizedText map of Language to text string
+     * The map is defensively copied in iteration order. Missing languages use the first value;
+     * null or empty input clears the rendered text. A later plain-text setter exits localized mode.
+     *
+     * @param localizedText map of Language to text string, or null to clear
      */
     public void setText(Map<Language, String> localizedText) {
-        this.localizedText = localizedText;
+        this.localizedText = localizedText == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(localizedText));
         updateCurrentText();
     }
 
     @Override
     public void setText(CharSequence text, BufferType type) {
+        if (!isInitializing && !applyingLocalizedText) {
+            localizedText = null;
+        }
         super.setText(text, type);
         if (!isInitializing) {
             updateTypeface();
@@ -92,6 +103,11 @@ public class Text extends TextView implements IThemable, ILocalizable {
     }
 
     public Theme getTheme() {
+        return theme;
+    }
+
+    @Override
+    public Theme getCurrentTheme() {
         return theme;
     }
 
@@ -149,8 +165,33 @@ public class Text extends TextView implements IThemable, ILocalizable {
     }
 
     private void updateCurrentText() {
-        if (localizedText != null && language != null && localizedText.containsKey(language)) {
-            setText(localizedText.get(language));
+        if (localizedText == null) {
+            return;
         }
+        String resolved = "";
+        if (!localizedText.isEmpty()) {
+            String candidate = language != null ? localizedText.get(language) : null;
+            if (candidate == null) {
+                candidate = firstNonNull(localizedText);
+            }
+            resolved = candidate != null ? candidate : "";
+        }
+        applyingLocalizedText = true;
+        try {
+            super.setText(resolved, BufferType.NORMAL);
+            updateTypeface();
+        } finally {
+            applyingLocalizedText = false;
+        }
+    }
+
+    @Nullable
+    private static String firstNonNull(Map<Language, String> values) {
+        for (String value : values.values()) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
     }
 }
