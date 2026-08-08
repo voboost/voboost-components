@@ -21,18 +21,27 @@ public final class I18nUtils {
      *
      * @param localizedStrings Map of language code to localized string
      * @param language Current language
-     * @param defaultValue Default value if string not found
-     * @return Localized string, or defaultValue if not found
+     * @param defaultValue Default value for null/empty input or a null language
+     * @return exact localized string, first non-null stable fallback, or defaultValue
      */
     public static String getLocalizedString(
         Map<String, String> localizedStrings,
         Language language,
         String defaultValue
     ) {
-        if (localizedStrings == null || language == null) {
+        if (localizedStrings == null || localizedStrings.isEmpty() || language == null) {
             return defaultValue;
         }
         String langCode = language.getCode();
-        return localizedStrings.getOrDefault(langCode, defaultValue);
+        String exact = localizedStrings.get(langCode);
+        if (exact != null) {
+            return exact;
+        }
+        for (String value : localizedStrings.values()) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return defaultValue;
     }
 }
