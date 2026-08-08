@@ -4,7 +4,7 @@ Visual regression test screenshots for the Toast component.
 
 Generated automatically by running:
 ```bash
-./gradlew recordRoborazziDebug
+./gradlew recordRoborazziRelease
 ```
 
 ## Screenshot Naming Convention

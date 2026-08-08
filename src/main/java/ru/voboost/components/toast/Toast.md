@@ -1,375 +1,179 @@
 # Toast Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | **Toast** | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Toast.ru.md)
+
 ## Architecture
 
-- **[Toast.java](Toast.java)** — Java Custom View: canvas rendering, animations, touch, state
-- **[Toast.kt](Toast.kt)** — Kotlin Compose wrapper: lightweight AndroidView integration
-- **[ToastTheme.java](ToastTheme.java)** — Theme colors, dimensions, and animation constants
+- [Toast.java](Toast.java) is the self-contained custom `View`: canvas drawing, animation,
+  timing, close-button input, lifecycle observation, and teardown.
+- [Toast.compose.kt](Toast.compose.kt) is the Compose host. It attaches the native View through
+  `AndroidView`, shows one session per `eventKey`, updates current properties and callbacks,
+  and releases the session on replacement or disposal.
+- [ToastTheme.java](ToastTheme.java) contains pixel dimensions, colors, and durations.
 
-Java handles all logic. Kotlin wrapper only bridges to Compose.
+## Native usage
 
-## Overview
-
-Toast is a notification component that appears at the top of the screen with a slide-in animation. It automatically dismisses after a configurable duration and supports an optional close button.
-
-### Features
-
-- Slide-in animation from top with fade effect
-- Auto-dismiss after configurable duration (3s or 5s by default)
-- Optional close button for manual dismissal
-- Theme support (FREE_DARK, FREE_LIGHT, DREAMER_DARK, DREAMER_LIGHT)
-- Text truncation with ellipsis for long messages
-- Hardware-accelerated rendering for smooth animations
-
-## Usage
-
-### Java (Standalone)
+A standalone Toast must first be attached to a real `ViewGroup`; `show()` only controls the
+already-hosted View's visibility and animation.
 
 ```java
-Toast toast = new Toast(context);
-toast.setTheme(Theme.FREE_DARK);
+FrameLayout host = findViewById(R.id.overlay_host);
+Toast toast = new Toast(host.getContext());
+toast.setTheme(Theme.FREE_DARK); // optional; FREE_DARK is the safe default
 toast.setContent("Settings saved");
 toast.setDuration(ToastTheme.DURATION_SHORT);
+toast.setOnDismissListener(() -> host.removeView(toast));
+
+FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+        ToastTheme.WIDTH,
+        ToastTheme.HEIGHT,
+        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+params.topMargin = ToastTheme.TOP_OFFSET;
+host.addView(toast, params);
 toast.show();
-
-// With close button
-toast.setShowCloseButton(true);
-
-// With dismiss callback
-toast.setOnDismissListener(() -> {
-    // Handle dismiss
-});
 ```
 
-### Java (via Screen)
+### Java Builder (preferred for new Java code)
+
+`Toast.create(...)` returns a `Builder`. Default duration is `ToastAnimation.DURATION_SHORT`
+and the close button defaults to false. `build()` returns a hidden, unattached Toast and never
+shows it. The consumer `onDismiss` callback is preserved when the Toast is hosted by Screen.
 
 ```java
-Screen screen = new Screen(context);
-screen.setTheme(Theme.FREE_DARK);
-
-// Show short toast (3 seconds)
-screen.showToast("Settings saved", ToastTheme.DURATION_SHORT);
-
-// Show long toast (5 seconds)
-screen.showToast("Operation completed successfully", ToastTheme.DURATION_LONG);
-
-// Dismiss current toast
-screen.dismissToast();
-
-// Get current toast
-Toast currentToast = screen.getCurrentToast();
+Toast toast = Toast.create(context, Theme.FREE_DARK, "Settings saved")
+        .duration(ToastTheme.DURATION_SHORT)
+        .showCloseButton(false)
+        .onDismiss(() -> { /* consumer callback */ })
+        .build();
+// Standalone: attach to your own host before show().
+// Inside a Screen: screen.showToast(toast); owns attach, show, replacement, and removal.
 ```
 
-### Kotlin
+`Screen.showToast(Toast)` is the host entry point for Screen-based layouts: Screen validates
+no foreign parent, deterministically replaces the current toast, installs only its internal
+observer (preserving the consumer callback), attaches/shows through Screen, removes the View
+after dismissal, and clears ownership. `Screen.showToast(String, long)` delegates through the
+same path.
+
+### Kotlin (factory)
+
+Use the `toast()` factory from `ToastFactory.kt` — no `.create()`/`.build()`:
 
 ```kotlin
-val toast = Toast(context).apply {
-    setTheme(Theme.FREE_DARK)
-    setContent("Settings saved")
-    setDuration(ToastTheme.DURATION_SHORT)
-    setShowCloseButton(false)
-    setOnDismissListener {
-        // Handle dismiss
-    }
+val toast = toast(context, Theme.FREE_DARK, "Settings saved") {
+    showCloseButton(true)
+    onDismiss { /* consumer callback */ }
 }
-toast.show()
+screen.showToast(toast)
 ```
 
-### Compose
+## Compose usage
 
 ```kotlin
 Toast(
     theme = Theme.FREE_DARK,
     text = "Settings saved",
     duration = ToastTheme.DURATION_SHORT,
-    showCloseButton = false
+    showCloseButton = false,
+    eventKey = notificationId,
+    onDismiss = { /* update caller state */ },
 )
 ```
 
+The composable is visible while its native session is active. Ordinary recomposition keeps
+the same attached View and updates theme, text, duration, close-button state, and the current
+`onDismiss` callback. The optional `onDismiss` callback always reaches the latest lambda through
+a single remembered native listener; when it is `null` the native dismiss listener is physically
+cleared and the same remembered listener is reinstalled when it becomes non-null again, so
+`A -> B -> null -> A` never leaves a stale delivery path. `eventKey` is a lifecycle identity key
+for the notification event, not a clearable property: change it to replace the session and
+restart its lifetime. Leaving composition cancels the timer and animator, detaches the View,
+removes the lifecycle observer, and clears the callback without delivering a dismissal event.
+
 ## API
 
-### Java Custom View
-
 ```java
-// Theme
 void setTheme(Theme theme)
 Theme getCurrentTheme()
-
-// Content
 void setContent(String text)
 String getContent()
-
-// Duration
 void setDuration(long millis)
 long getDuration()
-
-// Close button
 void setShowCloseButton(boolean show)
 boolean isShowCloseButton()
-
-// State
+void setOnDismissListener(OnDismissListener listener)
 boolean isShowing()
-
-// Actions
 void show()
 void dismiss()
-
-// Events
-void setOnDismissListener(OnDismissListener listener)
-
-interface OnDismissListener {
-    void onDismiss();
-}
 ```
-
-### Compose Wrapper
 
 ```kotlin
 @Composable
 fun Toast(
     theme: Theme,
+    modifier: Modifier = Modifier,
     text: String = "",
     duration: Long = ToastTheme.DURATION_SHORT,
     showCloseButton: Boolean = false,
-    modifier: Modifier = Modifier
+    eventKey: Any? = Unit,
+    onDismiss: (() -> Unit)? = null,
 )
 ```
 
-### Screen Integration
+## Lifecycle and state
 
-```java
-// Show toast
-void showToast(String text, long duration)
+- Every constructor initializes `Theme.FREE_DARK`, so drawing before an explicit
+  `setTheme` never produces uninitialized black-on-black paints.
+- `show()` is idempotent while showing. `dismiss()` is idempotent while hidden or already
+  dismissing, and the listener runs once for a completed session.
+- An Activity context is resolved through nested `ContextWrapper` instances with cycle
+  protection. If it implements `LifecycleOwner`, destruction dismisses the Toast and removes
+  the observer. Non-Activity contexts are explicitly unowned.
+- Dismissal and detach remove pending handler callbacks. Detach also cancels animations,
+  resets hidden state, removes the observer, and clears the listener so no delayed work can
+  mutate or retain a detached View.
+- `show()` and `dismiss()` are main-thread operations.
 
-// Dismiss toast
-void dismissToast()
+## Duration and animation
 
-// Get current toast
-Toast getCurrentToast()
-```
+`setDuration(0)` disables auto-dismiss. Positive values schedule a dismissal; negative
+values throw `IllegalArgumentException`. Changing duration on a visible session replaces its
+pending timer. Changing duration during an in-flight dismissal updates the next configured
+duration but never schedules a callback for the ending session.
 
-## Themes
+| Constant | Value |
+|---|---:|
+| `ToastTheme.DURATION_SHORT` | 3000ms |
+| `ToastTheme.DURATION_LONG` | 5000ms |
+| slide in/out | 400ms |
+| fade in/out | 100ms |
 
-| Theme | Background | Text Color | Close Icon |
-|-------|------------|------------|------------|
-| `Theme.FREE_DARK` | `#23272f` | `#cacaca` | `#cacaca` |
-| `Theme.FREE_LIGHT` | `#f9faff` | `#2d3543` | `#2d3543` |
-| `Theme.DREAMER_DARK` | `#23272f` | `#cacaca` | `#cacaca` |
-| `Theme.DREAMER_LIGHT` | `#f9faff` | `#2d3543` | `#2d3543` |
+Entrance translates from `-HEIGHT` to `0` and fades from 0 to 1. Exit reverses both. The
+animation uses a `DecelerateInterpolator` with factor 3 and a hardware layer.
 
-Theme colors defined in [ToastTheme.java](ToastTheme.java): `ToastColors`, `ToastColorSchemes`.
+## Rendering
 
-## Dimensions
+Toast draws a rounded theme background, centered bold text, and an optional close cross on
+its own Canvas. Long text is ellipsized and reserves close-button space. The close button's
+touch area is 50px by 50px.
 
-All dimensions in **pixels** (automotive requirement):
+| Dimension | Value |
+|---|---:|
+| Width | 1260px |
+| Height | 100px |
+| Corner radius | 20px |
+| Text size | 36px |
+| Close button | 50px |
+| Close icon | 24px |
+| Screen top offset | 10px |
 
-| Property | Value | Description |
-|----------|-------|-------------|
-| `WIDTH` | 1260px | Toast width |
-| `HEIGHT` | 100px | Toast height |
-| `CORNER_RADIUS` | 20px | Corner radius |
-| `TEXT_SIZE` | 36px | Text size |
-| `CLOSE_BUTTON_SIZE` | 50px | Close button touch area |
-| `CLOSE_ICON_SIZE` | 24px | Close icon visual size |
-| `TOP_OFFSET` | 10px | Distance from top of screen |
+Theme colors are defined in [ToastTheme.java](ToastTheme.java) for all four themes.
 
-## Animation
+## Tests
 
-### Entrance Animation
-
-- **Slide**: Translates from `-HEIGHT` to `0` (slides down from top)
-- **Fade**: Alpha from `0` to `1`
-- **Duration**: 400ms (slide), 100ms (fade)
-- **Interpolator**: DecelerateInterpolator(factor=3)
-
-### Exit Animation
-
-- **Slide**: Translates from `0` to `-HEIGHT` (slides up to top)
-- **Fade**: Alpha from `1` to `0`
-- **Duration**: 400ms (slide), 100ms (fade)
-- **Interpolator**: DecelerateInterpolator(factor=3)
-
-### Auto-Dismiss Durations
-
-```java
-ToastTheme.DURATION_SHORT  // 3000ms (3 seconds)
-ToastTheme.DURATION_LONG   // 5000ms (5 seconds)
-```
-
-Set duration to `0` or negative to disable auto-dismiss.
-
-## Thread Safety
-
-Toast is designed to be used from the main thread only. All public methods should be called from the UI thread.
-
-- `show()` and `dismiss()` are protected against concurrent calls
-- `dismissInProgress` flag prevents multiple dismiss operations
-- Lifecycle observer ensures cleanup when Activity is destroyed
-
-**Important**: Do not call `show()` or `dismiss()` from background threads.
-
-## Implementation Details
-
-### Rendering
-
-Canvas-based with 3 elements:
-1. **Background** — rounded rectangle with theme color
-2. **Text** — centered, truncated with ellipsis if too long
-3. **Close button** (optional) — cross icon on the left side
-
-### Touch Handling
-
-When close button is enabled:
-- Touch within close button area (50px × 50px) triggers dismiss
-- Touch outside close button area is ignored
-
-### Text Handling
-
-- Uses `Font.getBold()` for proper ASCII/Unicode font selection
-- Automatically truncates long text with ellipsis
-- Accounts for close button width when calculating available text space
-
-### Hardware Acceleration
-
-Uses `LAYER_TYPE_HARDWARE` for smooth animations.
-
-### Memory Management
-
-- Cancels animations on `onDetachedFromWindow()`
-- Removes Handler callbacks to prevent leaks
-- Cleans up dismiss listener after callback
-- Lifecycle observer auto-dismisses on Activity destroy
-- Auto-dismiss runnable is cleared on detach
-
-## Integration with Screen
-
-Toast is positioned at the top center of the Screen:
-- Horizontal: centered
-- Vertical: `TOP_OFFSET` (10px) from top
-
-Screen manages:
-- Adding/removing toast from view hierarchy
-- Measuring and laying out toast
-- Propagating theme changes
-- Ensuring only one toast is shown at a time
-
-## Testing
-
-### Unit Tests
-
-[ToastTestUnit.java](Toast.test/ToastTestUnit.java) — 40+ tests covering:
-- Initialization
-- Theme management
-- Content handling
-- Duration configuration
-- Close button behavior
-- Show/dismiss lifecycle
-- Touch handling
-- Callbacks
-- Measurement
-- Memory management
-
-Run with:
-```bash
-./gradlew test --tests "ru.voboost.components.toast.ToastTestUnit"
-```
-
-### Visual Tests
-
-[ToastTestVisual.java](Toast.test/ToastTestVisual.java) — 19 screenshot tests covering:
-- All 4 themes
-- Short and long text
-- Close button variants
-- Unicode text (Cyrillic)
-- Edge cases (empty, very long text)
-
-Generate screenshots:
-```bash
-./gradlew recordRoborazziDebug
-```
-
-Compare screenshots:
-```bash
-./gradlew compareRoborazziDebug
-```
-
-## Examples
-
-### Basic Toast
-
-```java
-screen.showToast("Settings saved", ToastTheme.DURATION_SHORT);
-```
-
-### Long Duration Toast
-
-```java
-screen.showToast("Your changes have been saved successfully", ToastTheme.DURATION_LONG);
-```
-
-### Toast with Close Button
-
-```java
-Toast toast = new Toast(context);
-toast.setTheme(Theme.FREE_DARK);
-toast.setContent("Loading data...");
-toast.setShowCloseButton(true);
-toast.setDuration(0); // No auto-dismiss
-toast.show();
-```
-
-### Toast with Callback
-
-```java
-Toast toast = new Toast(context);
-toast.setTheme(Theme.FREE_DARK);
-toast.setContent("Processing...");
-toast.setOnDismissListener(() -> {
-    Log.d("Toast", "Toast dismissed");
-});
-toast.show();
-```
-
-### Custom Duration
-
-```java
-screen.showToast("Custom message", 10000); // 10 seconds
-```
-
-### Manual Dismiss
-
-```java
-screen.showToast("Message", ToastTheme.DURATION_LONG);
-// Later...
-screen.dismissToast();
-```
-
-## Best Practices
-
-1. **Keep messages short** — Toast has limited width and truncates long text
-2. **Use appropriate duration** — SHORT for confirmations, LONG for important messages
-3. **Avoid close button for auto-dismiss** — Use close button only for persistent toasts
-4. **One toast at a time** — Screen automatically dismisses previous toast when showing new one
-5. **Set theme before showing** — Toast requires theme to render properly
-6. **Clean up listeners** — Set listener to null when no longer needed
-
-## Comparison with Original
-
-The original implementation used `WindowManager.addView()` to show toast as a system overlay. Our implementation:
-
-- Uses standard View hierarchy (child of Screen)
-- No system permissions required
-- Easier to test with Robolectric
-- Consistent with project architecture
-- Same visual appearance and animation
-- Same API surface (show/dismiss/duration)
-
-## Files
-
-- [Toast.java](Toast.java) — Main component (450+ lines)
-- [Toast.kt](Toast.kt) — Compose wrapper (40 lines)
-- [ToastTheme.java](ToastTheme.java) — Theme constants (110 lines)
-- [Toast.test/ToastTestUnit.java](Toast.test/ToastTestUnit.java) — Unit tests (400+ lines)
-- [Toast.test/ToastTestVisual.java](Toast.test/ToastTestVisual.java) — Visual tests (250+ lines)
-- [Toast.screenshots/](Toast.screenshots/) — Visual regression screenshots
-- [Toast.md](Toast.md) — This documentation
+- [ToastTestUnit.java](Toast.test/ToastTestUnit.java) covers native configuration, drawing
+  defaults, timing, input, owner destruction, repeated sessions, and callback cleanup.
+- [ToastComposeLifecycleTestUnit.kt](Toast.test/ToastComposeLifecycleTestUnit.kt) proves host
+  attachment, visibility, live updates, callback replacement, keyed replacement, and disposal.
+- [ToastTestVisual.java](Toast.test/ToastTestVisual.java) covers the visual variants.

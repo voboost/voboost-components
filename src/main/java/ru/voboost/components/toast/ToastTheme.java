@@ -31,7 +31,6 @@ class ToastDimensions {
 
     // Text
     public static final int TEXT_SIZE = 36;
-    public static final int MAX_LINES = 2;
 
     // Close button
     public static final int CLOSE_BUTTON_SIZE = 50;
@@ -40,8 +39,6 @@ class ToastDimensions {
     public static final int CLOSE_ICON_STROKE_WIDTH = 3;
 
     // Padding
-    public static final int PADDING_TOP = 26;
-    public static final int PADDING_BOTTOM = 25;
     public static final int PADDING_HORIZONTAL = 40;
 
     // Positioning in Screen

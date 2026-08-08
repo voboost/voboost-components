@@ -20,6 +20,8 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.MainThread;
+import androidx.annotation.NonNull;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
@@ -28,6 +30,9 @@ import ru.voboost.components.theme.IThemable;
 import ru.voboost.components.theme.Theme;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 /**
  * Toast component — notification message that appears at the top of the screen.
@@ -44,10 +49,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>
  * Usage:
  * <pre>
- * Toast toast = new Toast(context);
+ * FrameLayout host = findViewById(R.id.overlay_host);
+ * Toast toast = new Toast(host.getContext());
  * toast.setTheme(Theme.FREE_DARK);
  * toast.setContent("Settings saved");
  * toast.setDuration(ToastTheme.DURATION_SHORT);
+ * host.addView(toast);
  * toast.show();
  * </pre>
  */
@@ -69,6 +76,7 @@ public class Toast extends View implements IThemable {
     private AnimatorSet currentAnimator;
     private Handler autoDismissHandler;
     private Runnable autoDismissRunnable;
+    private boolean animateDismissInTests;
 
     // Drawing
     private Paint backgroundPaint;
@@ -78,7 +86,9 @@ public class Toast extends View implements IThemable {
 
     // Callback
     private OnDismissListener onDismissListener;
+    private OnDismissListener hostDismissObserver;
     private DefaultLifecycleObserver lifecycleObserver;
+    private LifecycleOwner observedOwner;
 
     /**
      * Callback interface for toast dismissal events.
@@ -125,6 +135,10 @@ public class Toast extends View implements IThemable {
 
         backgroundRect = new RectF();
 
+        // Standalone instances are always drawable before explicit theme configuration.
+        currentTheme = Theme.FREE_DARK;
+        updateColors();
+
         // Handler for auto-dismiss
         autoDismissHandler = new Handler(Looper.getMainLooper());
 
@@ -139,6 +153,9 @@ public class Toast extends View implements IThemable {
     public void setTheme(Theme theme) {
         if (theme == null) {
             throw new IllegalArgumentException("Theme cannot be null");
+        }
+        if (currentTheme == theme) {
+            return;
         }
         this.currentTheme = theme;
         updateColors();
@@ -162,7 +179,11 @@ public class Toast extends View implements IThemable {
      * @param text the message text (null will be converted to empty string)
      */
     public void setContent(String text) {
-        this.text = text != null ? text : "";
+        String nextText = text != null ? text : "";
+        if (this.text.equals(nextText)) {
+            return;
+        }
+        this.text = nextText;
         // Update font: ASCII or Unicode
         textPaint.setTypeface(Font.getBold(getContext(), this.text));
         invalidate();
@@ -185,7 +206,13 @@ public class Toast extends View implements IThemable {
         if (millis < 0) {
             throw new IllegalArgumentException("Duration cannot be negative: " + millis);
         }
+        if (duration == millis) {
+            return;
+        }
         this.duration = millis;
+        if (showing && !dismissInProgress.get()) {
+            scheduleAutoDismiss();
+        }
     }
 
     public long getDuration() {
@@ -198,6 +225,9 @@ public class Toast extends View implements IThemable {
      * @param show true to show close button, false to hide
      */
     public void setShowCloseButton(boolean show) {
+        if (showCloseButton == show) {
+            return;
+        }
         this.showCloseButton = show;
         invalidate();
     }
@@ -217,6 +247,36 @@ public class Toast extends View implements IThemable {
         this.onDismissListener = listener;
     }
 
+    /**
+     * Returns the consumer dismiss listener, or null.
+     *
+     * @return the consumer dismiss listener, or null
+     */
+    public OnDismissListener getOnDismissListener() {
+        return onDismissListener;
+    }
+
+    /**
+     * Sets the internal host dismiss observer. This is a separate slot from the consumer
+     * {@link #setOnDismissListener(OnDismissListener)} so a host (such as {@code Screen})
+     * can observe dismissal for View removal and ownership cleanup without disturbing the
+     * consumer callback. Both slots fire on dismissal.
+     *
+     * @param observer the host observer, or null to clear
+     */
+    public void setHostDismissObserver(@Nullable OnDismissListener observer) {
+        this.hostDismissObserver = observer;
+    }
+
+    /**
+     * Returns the internal host dismiss observer, or null.
+     *
+     * @return the host dismiss observer, or null
+     */
+    public OnDismissListener getHostDismissObserver() {
+        return hostDismissObserver;
+    }
+
     // --- State ---
 
     /**
@@ -231,36 +291,19 @@ public class Toast extends View implements IThemable {
     // --- Show/Dismiss ---
 
     /**
-     * Shows the toast with slide-in animation from top.
+     * Shows this already-hosted view with slide-in animation from top.
      * If already showing, this call is ignored.
+     * Callers using the native API must add the Toast to a ViewGroup before calling this
+     * method; the Compose wrapper provides that host automatically.
      */
+    @MainThread
     public void show() {
         if (showing) {
             return; // already showing
         }
         showing = true;
 
-        // Register lifecycle observer to dismiss toast when Activity is destroyed
-        // Skip in Robolectric tests
-        if (!isRobolectric()) {
-            Activity activity = findActivity();
-            if (activity != null && activity instanceof LifecycleOwner) {
-                if (lifecycleObserver != null) {
-                    ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycleObserver);
-                }
-                lifecycleObserver = new DefaultLifecycleObserver() {
-                    @Override
-                    public void onDestroy(LifecycleOwner owner) {
-                        if (isShowing()) {
-                            dismiss();
-                        }
-                        owner.getLifecycle().removeObserver(this);
-                        lifecycleObserver = null;
-                    }
-                };
-                ((LifecycleOwner) activity).getLifecycle().addObserver(lifecycleObserver);
-            }
-        }
+        registerLifecycleObserver();
 
         // Cancel current animation if any
         cancelCurrentAnimation();
@@ -279,9 +322,18 @@ public class Toast extends View implements IThemable {
         fadeIn.setDuration(ToastAnimation.FADE_DURATION);
 
         currentAnimator = new AnimatorSet();
-        currentAnimator.playTogether(slideIn, fadeIn);
-        currentAnimator.setInterpolator(new DecelerateInterpolator(ToastAnimation.DECELERATE_FACTOR));
-        currentAnimator.start();
+        AnimatorSet enterAnimator = currentAnimator;
+        enterAnimator.playTogether(slideIn, fadeIn);
+        enterAnimator.setInterpolator(new DecelerateInterpolator(ToastAnimation.DECELERATE_FACTOR));
+        enterAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (currentAnimator == animation) {
+                    currentAnimator = null;
+                }
+            }
+        });
+        enterAnimator.start();
 
         // Schedule auto-dismiss
         scheduleAutoDismiss();
@@ -291,6 +343,7 @@ public class Toast extends View implements IThemable {
      * Dismisses the toast with slide-out animation to top.
      * If not showing, this call is ignored.
      */
+    @MainThread
     public void dismiss() {
         if (!showing) {
             return; // already hidden
@@ -301,29 +354,21 @@ public class Toast extends View implements IThemable {
             return; // dismiss already in progress
         }
 
-        // Remove lifecycle observer
-        if (lifecycleObserver != null) {
-            Activity activity = findActivity();
-            if (activity instanceof LifecycleOwner) {
-                ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycleObserver);
-            }
-            lifecycleObserver = null;
-        }
+        removeLifecycleObserver();
 
         // Cancel auto-dismiss
         autoDismissHandler.removeCallbacksAndMessages(null);
+        autoDismissRunnable = null;
 
         // Cancel current animation if any
         cancelCurrentAnimation();
 
         // In Robolectric, animations don't work properly, so dismiss immediately
-        if (isRobolectric()) {
+        if (isRobolectric() && !animateDismissInTests) {
             showing = false;
             dismissInProgress.set(false);
             setVisibility(View.GONE);
-            if (onDismissListener != null) {
-                onDismissListener.onDismiss();
-            }
+            dispatchDismiss();
             return;
         }
 
@@ -343,17 +388,24 @@ public class Toast extends View implements IThemable {
         currentAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
+                if (currentAnimator != animation) {
+                    return;
+                }
+                currentAnimator = null;
+                autoDismissHandler.removeCallbacksAndMessages(null);
+                autoDismissRunnable = null;
                 showing = false;
                 dismissInProgress.set(false);
                 setVisibility(View.GONE);
-                if (onDismissListener != null) {
-                    onDismissListener.onDismiss();
-                }
+                dispatchDismiss();
             }
 
             @Override
             public void onAnimationCancel(Animator animation) {
-                dismissInProgress.set(false);
+                if (currentAnimator == animation) {
+                    currentAnimator = null;
+                    dismissInProgress.set(false);
+                }
             }
         });
         currentAnimator.start();
@@ -361,21 +413,23 @@ public class Toast extends View implements IThemable {
 
     private void scheduleAutoDismiss() {
         autoDismissHandler.removeCallbacksAndMessages(null);
+        autoDismissRunnable = null;
         if (duration > 0) {
-            // Cancel previous runnable if exists
-            if (autoDismissRunnable != null) {
-                autoDismissHandler.removeCallbacks(autoDismissRunnable);
-            }
             // Create new runnable
-            autoDismissRunnable = () -> dismiss();
+            autoDismissRunnable = () -> {
+                autoDismissRunnable = null;
+                dismiss();
+            };
             autoDismissHandler.postDelayed(autoDismissRunnable, duration);
         }
     }
 
     private void cancelCurrentAnimation() {
-        if (currentAnimator != null && currentAnimator.isRunning()) {
-            currentAnimator.cancel();
-            currentAnimator = null;
+        AnimatorSet animator = currentAnimator;
+        currentAnimator = null;
+        if (animator != null) {
+            animator.removeAllListeners();
+            animator.cancel();
         }
     }
 
@@ -384,14 +438,53 @@ public class Toast extends View implements IThemable {
     }
 
     private Activity findActivity() {
+        Set<Context> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         Context context = getContext();
-        while (context instanceof ContextWrapper) {
+        while (context != null && visited.add(context)) {
             if (context instanceof Activity) {
                 return (Activity) context;
+            }
+            if (!(context instanceof ContextWrapper)) {
+                return null;
             }
             context = ((ContextWrapper) context).getBaseContext();
         }
         return null;
+    }
+
+    private void registerLifecycleObserver() {
+        removeLifecycleObserver();
+        Activity activity = findActivity();
+        if (!(activity instanceof LifecycleOwner)) {
+            return;
+        }
+        observedOwner = (LifecycleOwner) activity;
+        lifecycleObserver = new DefaultLifecycleObserver() {
+            @Override
+            public void onDestroy(LifecycleOwner owner) {
+                dismiss();
+            }
+        };
+        observedOwner.getLifecycle().addObserver(lifecycleObserver);
+    }
+
+    private void removeLifecycleObserver() {
+        if (observedOwner != null && lifecycleObserver != null) {
+            observedOwner.getLifecycle().removeObserver(lifecycleObserver);
+        }
+        observedOwner = null;
+        lifecycleObserver = null;
+    }
+
+    private void dispatchDismiss() {
+        OnDismissListener host = hostDismissObserver;
+        OnDismissListener consumer = onDismissListener;
+        if (host != null) {
+            host.onDismiss();
+        }
+        if (consumer != null) {
+            consumer.onDismiss();
+        }
     }
 
     // --- Drawing ---
@@ -476,7 +569,7 @@ public class Toast extends View implements IThemable {
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
-                // Touch was canceled - reset any state if needed
+                // Touch canceled - no state to reset (button press handled by primitive)
                 break;
         }
         return super.onTouchEvent(event);
@@ -513,6 +606,15 @@ public class Toast extends View implements IThemable {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
 
+        release();
+    }
+
+    void releaseFromCompose() {
+        release();
+    }
+
+    private void release() {
+
         // Cancel any running animation
         cancelCurrentAnimation();
 
@@ -520,16 +622,146 @@ public class Toast extends View implements IThemable {
         autoDismissHandler.removeCallbacksAndMessages(null);
         autoDismissRunnable = null;
 
-        // Remove lifecycle observer to prevent memory leak
-        if (lifecycleObserver != null) {
-            Activity activity = findActivity();
-            if (activity instanceof LifecycleOwner) {
-                ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycleObserver);
-            }
-            lifecycleObserver = null;
-        }
+        removeLifecycleObserver();
+
+        showing = false;
+        dismissInProgress.set(false);
+        setVisibility(View.GONE);
+        setAlpha(0f);
+        setTranslationY(-ToastDimensions.HEIGHT);
 
         // Clear dismiss listener to prevent memory leak
         onDismissListener = null;
+        hostDismissObserver = null;
+    }
+
+    LifecycleOwner getObservedOwnerForTest() {
+        return observedOwner;
+    }
+
+    boolean hasPendingAutoDismissForTest() {
+        return autoDismissRunnable != null;
+    }
+
+    boolean hasCurrentAnimatorForTest() {
+        return currentAnimator != null;
+    }
+
+    void setAnimateDismissInTests(boolean animate) {
+        animateDismissInTests = animate;
+    }
+
+    AnimatorSet getCurrentAnimatorForTest() {
+        return currentAnimator;
+    }
+
+    // ============================================================
+    // BUILDER API
+    // ============================================================
+
+    /**
+     * Creates a new Builder for a Toast.
+     *
+     * @param context the Android context (required)
+     * @param theme   the theme applied to the Toast (required)
+     * @param text    the message text (required)
+     * @return a new Builder instance
+     */
+    @NonNull
+    public static Builder create(@NonNull Context context,
+                                 @NonNull Theme theme,
+                                 @NonNull String text) {
+        if (context == null) {
+            throw new IllegalArgumentException("Context cannot be null");
+        }
+        if (theme == null) {
+            throw new IllegalArgumentException("Theme cannot be null");
+        }
+        if (text == null) {
+            throw new IllegalArgumentException("Text cannot be null");
+        }
+        return new Builder(context, theme, text);
+    }
+
+    /**
+     * Builder for creating configured Toast instances with a fluent API.
+     *
+     * <p>Default duration is {@link ToastAnimation#DURATION_SHORT} and the close button
+     * defaults to false. {@code build()} returns a hidden, unattached Toast and never shows
+     * it; the Builder may build multiple independent Toasts and retains its configuration
+     * while it is retained. The consumer {@link OnDismissListener} installed via
+     * {@link #onDismiss(OnDismissListener)} is preserved by the Screen host.
+     */
+    public static final class Builder {
+        private final Context context;
+        private final Theme theme;
+        private final String text;
+        private long duration = ToastAnimation.DURATION_SHORT;
+        private boolean showCloseButton;
+        private OnDismissListener onDismiss;
+
+        private Builder(@NonNull Context context, @NonNull Theme theme, @NonNull String text) {
+            this.context = context;
+            this.theme = theme;
+            this.text = text;
+        }
+
+        /**
+         * Sets the auto-dismiss duration in milliseconds. Use {@code 0} to disable
+         * auto-dismiss. Defaults to {@link ToastAnimation#DURATION_SHORT}.
+         *
+         * @param millis duration in milliseconds (must be >= 0)
+         * @return this Builder
+         * @throws IllegalArgumentException if millis is negative
+         */
+        @NonNull
+        public Builder duration(long millis) {
+            if (millis < 0) {
+                throw new IllegalArgumentException("Duration cannot be negative: " + millis);
+            }
+            this.duration = millis;
+            return this;
+        }
+
+        /**
+         * Sets whether the close button is shown. Defaults to false.
+         *
+         * @param show true to show the close button
+         * @return this Builder
+         */
+        @NonNull
+        public Builder showCloseButton(boolean show) {
+            this.showCloseButton = show;
+            return this;
+        }
+
+        /**
+         * Sets the consumer dismissal listener. This is the consumer callback preserved by
+         * the Screen host; Screen installs its own internal observer separately.
+         *
+         * @param listener the dismiss listener, or null
+         * @return this Builder
+         */
+        @NonNull
+        public Builder onDismiss(@Nullable OnDismissListener listener) {
+            this.onDismiss = listener;
+            return this;
+        }
+
+        /**
+         * Builds and returns a hidden, unattached Toast. Does not show it.
+         *
+         * @return a new Toast instance
+         */
+        @NonNull
+        public Toast build() {
+            Toast toast = new Toast(context);
+            toast.setTheme(theme);
+            toast.setContent(text);
+            toast.setDuration(duration);
+            toast.setShowCloseButton(showCloseButton);
+            toast.setOnDismissListener(onDismiss);
+            return toast;
+        }
     }
 }

@@ -2,18 +2,27 @@ package ru.voboost.components.toast;
 
 import static org.junit.Assert.*;
 
+import android.animation.AnimatorSet;
 import android.content.Context;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.FrameLayout;
+
+import androidx.activity.ComponentActivity;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Robolectric;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import ru.voboost.components.theme.Theme;
+
+import java.time.Duration;
 
 /**
  * Unit tests for Toast component Java implementation.
@@ -459,5 +468,122 @@ public class ToastTestUnit {
             assertTrue("Should be showing in cycle " + i, toast.isShowing());
             toast.dismiss();
         }
+    }
+
+    @Test
+    public void testDefaultThemeIsDrawableFreeDark() {
+        assertEquals(Theme.FREE_DARK, toast.getCurrentTheme());
+        ToastColors colors = ToastTheme.getColors(toast.getCurrentTheme());
+        assertNotEquals(colors.background, colors.text);
+        assertNotEquals(0, colors.background);
+        assertNotEquals(0, colors.text);
+    }
+
+    @Test
+    public void testActivityDestroyDismissesAndRemovesObserver() {
+        var controller = Robolectric.buildActivity(ComponentActivity.class).setup();
+        ComponentActivity activity = controller.get();
+        FrameLayout host = new FrameLayout(activity);
+        Toast ownedToast = new Toast(activity);
+        ownedToast.setDuration(0);
+        host.addView(ownedToast);
+        activity.setContentView(host);
+
+        ownedToast.show();
+        assertSame(activity, ownedToast.getObservedOwnerForTest());
+
+        controller.destroy();
+        assertFalse(ownedToast.isShowing());
+        assertNull(ownedToast.getObservedOwnerForTest());
+        assertFalse(ownedToast.hasPendingAutoDismissForTest());
+    }
+
+    @Test
+    public void testRepeatedShowDismissHasNoPendingCallbacksAndNotifiesOncePerCycle() {
+        final int[] dismissCalls = {0};
+        toast.setDuration(1000);
+        toast.setOnDismissListener(() -> dismissCalls[0]++);
+
+        for (int index = 0; index < 3; index++) {
+            toast.show();
+            assertTrue(toast.hasPendingAutoDismissForTest());
+            toast.dismiss();
+            toast.dismiss();
+            assertFalse(toast.hasPendingAutoDismissForTest());
+        }
+
+        assertEquals(3, dismissCalls[0]);
+    }
+
+    @Test
+    public void testVisibleDurationChangeReplacesPendingDeadline() {
+        final int[] dismissCalls = {0};
+        toast.setDuration(1000);
+        toast.setOnDismissListener(() -> dismissCalls[0]++);
+        toast.show();
+
+        toast.setDuration(2000);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000));
+        assertTrue(toast.isShowing());
+        assertEquals(0, dismissCalls[0]);
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000));
+        assertFalse(toast.isShowing());
+        assertFalse(toast.hasPendingAutoDismissForTest());
+        assertEquals(1, dismissCalls[0]);
+    }
+
+    @Test
+    public void testCompletedEnterAnimationReleasesAnimator() {
+        toast.setDuration(0);
+        toast.show();
+        assertTrue(toast.hasCurrentAnimatorForTest());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+                Duration.ofMillis(ToastAnimation.SLIDE_DURATION));
+
+        assertFalse(toast.hasCurrentAnimatorForTest());
+        toast.dismiss();
+    }
+
+    @Test
+    public void testDurationChangeDuringAnimatedDismissLeavesNoPendingCallback() {
+        final int[] dismissCalls = {0};
+        toast.setAnimateDismissInTests(true);
+        toast.setDuration(1000);
+        toast.setOnDismissListener(() -> dismissCalls[0]++);
+        toast.show();
+        toast.dismiss();
+
+        assertFalse(toast.hasPendingAutoDismissForTest());
+        toast.setDuration(2000);
+        assertFalse(toast.hasPendingAutoDismissForTest());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+                Duration.ofMillis(ToastAnimation.SLIDE_DURATION));
+
+        assertFalse(toast.isShowing());
+        assertFalse(toast.hasCurrentAnimatorForTest());
+        assertFalse(toast.hasPendingAutoDismissForTest());
+        assertEquals(1, dismissCalls[0]);
+    }
+
+    @Test
+    public void testCanceledExitCompletionCannotMutateNewSession() {
+        toast.setAnimateDismissInTests(true);
+        toast.setDuration(0);
+        toast.show();
+        toast.dismiss();
+        AnimatorSet staleExit = toast.getCurrentAnimatorForTest();
+
+        toast.releaseFromCompose();
+        toast.setOnDismissListener(() -> {});
+        toast.show();
+        AnimatorSet currentEnter = toast.getCurrentAnimatorForTest();
+        staleExit.end();
+
+        assertTrue(toast.isShowing());
+        assertSame(currentEnter, toast.getCurrentAnimatorForTest());
+        toast.releaseFromCompose();
     }
 }
