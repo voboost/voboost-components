@@ -46,15 +46,20 @@ class PopupDimensions {
 }
 
 /**
- * Gradient overlay colors — one gradient for all themes.
+ * Overlay scrim drawn behind the popup panel — one solid scrim for all themes.
  *
  * <p>
- * Reproduces original dialog_window.xml from Voyah 6.11.1:
- * {@code startColor=#00000000, centerColor=#59000000, endColor=#83000000, centerX=0.3}
+ * Currently a uniform 60% black ({@code #99000000}) across the full overlay.
+ * Standard Android window dim is disabled in Popup (setDimAmount=0.0f), so this
+ * scrim is the only backdrop.
  *
  * <p>
- * The gradient is horizontal (left to right), shifted towards the left edge.
- * Standard Android dim is disabled in Popup (setDimAmount=0.0f).
+ * The three start/center/end constants exist for parity with the original
+ * Voyah {@code dialog_window.xml} gradient slots, but all currently resolve to
+ * the same value, so the rendered result is a flat scrim rather than a gradient.
+ * If a directional gradient is needed, set the three constants to distinct
+ * values (the {@link #createOverlayDrawable()} plumbing already wires them into
+ * a LEFT_RIGHT gradient with centerX=0.3).
  */
 class PopupOverlayGradient {
     public static final int START_COLOR = Color.parseColor("#99000000");   // 60% black

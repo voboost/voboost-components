@@ -5,6 +5,7 @@ import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -17,6 +18,10 @@ import android.widget.FrameLayout;
 
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import ru.voboost.components.theme.Theme;
 
@@ -44,6 +49,11 @@ public class Popup extends Dialog {
     private FrameLayout rootLayout;
     private boolean dismissOnTouchOutside = true;
     private DefaultLifecycleObserver lifecycleObserver;
+    private LifecycleOwner observedOwner;
+    private Runnable onDismissAction;
+    private AnimatorSet currentAnimator;
+    private boolean dismissRequested;
+    private boolean showSessionActive;
     private int customAnimationDuration = -1; // -1 means use default
 
     public Popup(Context context) {
@@ -181,54 +191,57 @@ public class Popup extends Dialog {
 
     /**
      * Sets custom animation duration in milliseconds.
-     * Use -1 to restore default duration (300ms).
+     * Enter uses the configured value; exit uses half of it. Use -1 to restore the default
+     * 300ms enter / 150ms exit timing.
      *
      * @param durationMs Animation duration in milliseconds
+     * @throws IllegalArgumentException if duration is zero or less than -1
      */
     public void setAnimationDuration(int durationMs) {
+        if (durationMs != -1 && durationMs <= 0) {
+            throw new IllegalArgumentException("Animation duration must be -1 or positive");
+        }
         this.customAnimationDuration = durationMs;
     }
 
     /**
-     * Sets a dismiss listener using a simple Runnable.
-     * Convenience wrapper over {@link android.app.Dialog#setOnDismissListener}.
+     * Sets an action invoked once when the current show session is dismissed.
      *
-     * @param listener callback invoked when the popup is dismissed, or null to clear
+     * @param action callback invoked when the popup is dismissed, or null to clear
      */
+    public void setOnDismissAction(Runnable action) {
+        onDismissAction = action;
+    }
+
+    /** Clears the action installed by {@link #setOnDismissAction(Runnable)}. */
+    public void clearOnDismissAction() {
+        onDismissAction = null;
+    }
+
+    /**
+     * Compatibility alias for {@link #setOnDismissAction(Runnable)}.
+     *
+     * @deprecated Use {@link #setOnDismissAction(Runnable)} and
+     *     {@link #clearOnDismissAction()} so a Java {@code null} call is not ambiguous with
+     *     {@link android.app.Dialog#setOnDismissListener(android.content.DialogInterface.OnDismissListener)}.
+     */
+    @Deprecated
     public void setOnDismissListener(Runnable listener) {
-        super.setOnDismissListener(dialog -> {
-            if (listener != null) {
-                listener.run();
-            }
-        });
+        setOnDismissAction(listener);
     }
 
     @Override
     public void show() {
+        boolean wasShowing = isShowing();
+        removeLifecycleObserver();
+        cancelCurrentAnimation();
+        dismissRequested = false;
         super.show();
-
-        // Register lifecycle observer to dismiss popup when Activity is destroyed
-        Activity activity = getOwnerActivity();
-        if (activity == null && getContext() instanceof Activity) {
-            activity = (Activity) getContext();
-            setOwnerActivity(activity);
+        if (!wasShowing) {
+            showSessionActive = true;
         }
 
-        // Store reference to LifecycleObserver to remove it on dismiss
-        lifecycleObserver = new DefaultLifecycleObserver() {
-            @Override
-            public void onDestroy(LifecycleOwner owner) {
-                if (isShowing()) {
-                    dismiss();
-                }
-                owner.getLifecycle().removeObserver(this);
-                lifecycleObserver = null;
-            }
-        };
-
-        if (activity instanceof LifecycleOwner) {
-            ((LifecycleOwner) activity).getLifecycle().addObserver(lifecycleObserver);
-        }
+        registerLifecycleObserver();
 
         animateIn();
     }
@@ -237,6 +250,11 @@ public class Popup extends Dialog {
      * Dismiss with exit animation.
      */
     public void dismissWithAnimation() {
+        if (!showSessionActive || dismissRequested) {
+            return;
+        }
+        dismissRequested = true;
+        removeLifecycleObserver();
         animateOut(() -> {
             if (isShowing()) {
                 dismiss();
@@ -246,18 +264,55 @@ public class Popup extends Dialog {
 
     @Override
     public void dismiss() {
-        // Remove lifecycle observer to prevent memory leak
-        if (lifecycleObserver != null) {
-            Activity activity = getOwnerActivity();
-            if (activity == null && getContext() instanceof Activity) {
-                activity = (Activity) getContext();
-            }
-            if (activity instanceof LifecycleOwner) {
-                ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycleObserver);
-            }
-            lifecycleObserver = null;
+        boolean shouldNotify = showSessionActive;
+        showSessionActive = false;
+        dismissRequested = false;
+        removeLifecycleObserver();
+        cancelCurrentAnimation();
+        if (isShowing()) {
+            super.dismiss();
         }
-        super.dismiss();
+        if (shouldNotify && onDismissAction != null) {
+            onDismissAction.run();
+        }
+    }
+
+    private void registerLifecycleObserver() {
+        Activity activity = resolveActivity(getContext());
+        if (!(activity instanceof LifecycleOwner)) {
+            return;
+        }
+        observedOwner = (LifecycleOwner) activity;
+        lifecycleObserver = new DefaultLifecycleObserver() {
+            @Override
+            public void onDestroy(LifecycleOwner owner) {
+                dismiss();
+            }
+        };
+        observedOwner.getLifecycle().addObserver(lifecycleObserver);
+    }
+
+    private void removeLifecycleObserver() {
+        if (observedOwner != null && lifecycleObserver != null) {
+            observedOwner.getLifecycle().removeObserver(lifecycleObserver);
+        }
+        observedOwner = null;
+        lifecycleObserver = null;
+    }
+
+    private static Activity resolveActivity(Context context) {
+        Set<Context> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Context current = context;
+        while (current != null && visited.add(current)) {
+            if (current instanceof Activity) {
+                return (Activity) current;
+            }
+            if (!(current instanceof ContextWrapper)) {
+                return null;
+            }
+            current = ((ContextWrapper) current).getBaseContext();
+        }
+        return null;
     }
 
     private void animateIn() {
@@ -267,16 +322,25 @@ public class Popup extends Dialog {
 
         int duration = customAnimationDuration > 0 ? customAnimationDuration : PopupDimensions.ANIMATION_DURATION;
 
-        AnimatorSet animatorSet = new AnimatorSet();
-        animatorSet.playTogether(
+        currentAnimator = new AnimatorSet();
+        AnimatorSet enterAnimator = currentAnimator;
+        enterAnimator.playTogether(
                 ObjectAnimator.ofFloat(contentContainer, "scaleX",
                         PopupDimensions.SCALE_FROM, PopupDimensions.SCALE_TO),
                 ObjectAnimator.ofFloat(contentContainer, "scaleY",
                         PopupDimensions.SCALE_FROM, PopupDimensions.SCALE_TO),
                 ObjectAnimator.ofFloat(contentContainer, "alpha", 0f, 1f));
-        animatorSet.setDuration(duration);
-        animatorSet.setInterpolator(new OvershootInterpolator(0.8f));
-        animatorSet.start();
+        enterAnimator.setDuration(duration);
+        enterAnimator.setInterpolator(new OvershootInterpolator(0.8f));
+        enterAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (currentAnimator == animation) {
+                    currentAnimator = null;
+                }
+            }
+        });
+        enterAnimator.start();
     }
 
     private void animateOut(Runnable onEnd) {
@@ -284,22 +348,52 @@ public class Popup extends Dialog {
             ? customAnimationDuration / 2
             : PopupDimensions.ANIMATION_DURATION / 2;
 
-        AnimatorSet animatorSet = new AnimatorSet();
-        animatorSet.playTogether(
+        cancelCurrentAnimation();
+        currentAnimator = new AnimatorSet();
+        AnimatorSet exitAnimator = currentAnimator;
+        exitAnimator.playTogether(
                 ObjectAnimator.ofFloat(contentContainer, "scaleX",
                         PopupDimensions.SCALE_TO, PopupDimensions.SCALE_FROM),
                 ObjectAnimator.ofFloat(contentContainer, "scaleY",
                         PopupDimensions.SCALE_TO, PopupDimensions.SCALE_FROM),
                 ObjectAnimator.ofFloat(contentContainer, "alpha", 1f, 0f));
-        animatorSet.setDuration(duration);
-        animatorSet.addListener(new android.animation.AnimatorListenerAdapter() {
+        exitAnimator.setDuration(duration);
+        exitAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
+                if (currentAnimator == animation) {
+                    currentAnimator = null;
+                }
                 if (onEnd != null) {
                     onEnd.run();
                 }
             }
         });
-        animatorSet.start();
+        exitAnimator.start();
+    }
+
+    private void cancelCurrentAnimation() {
+        AnimatorSet animator = currentAnimator;
+        currentAnimator = null;
+        if (animator != null) {
+            animator.removeAllListeners();
+            animator.cancel();
+        }
+    }
+
+    int getEnterAnimationDurationForTest() {
+        return customAnimationDuration > 0 ? customAnimationDuration : PopupDimensions.ANIMATION_DURATION;
+    }
+
+    int getExitAnimationDurationForTest() {
+        return getEnterAnimationDurationForTest() / 2;
+    }
+
+    LifecycleOwner getObservedOwnerForTest() {
+        return observedOwner;
+    }
+
+    boolean hasCurrentAnimatorForTest() {
+        return currentAnimator != null;
     }
 }
