@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
      * Uses modern WindowInsetsController API for Android 11+ (API 30+)
      * with fallback to deprecated flags for older versions.
      */
+    @Suppress("DEPRECATION") // Required for the Android 9-10 compatibility branch.
     private fun setupFullScreenMode() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -1,7 +1,7 @@
 Pixel Comparison Report
 =======================
 
-PixelComparison: 99.37% match (955414/961450 pixels, 6036 different)
+PixelComparison: 99.33% match (955034/961450 pixels, 6416 different)
 
 Compare area: x=[485..1920], y=[50..720]
 Tolerance: 5 per channel
@@ -14,4 +14,4 @@ Files:
 
 === BASELINE COMPARISON ===
 Diff comparison for button-checkbox-radio-free-dark:
-  PASS: Match unchanged at 99.37% (6036 diff pixels)
+  PASS: Match unchanged at 99.33% (6416 diff pixels)

@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "ru.voboost.components.demo.kotlin"
         minSdk = 28 // Android 9 for automotive compatibility
-        targetSdk = 30
+        targetSdk = 28
         versionCode = 1
         versionName = "1.0"
 
@@ -20,6 +20,12 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+    }
+
+    lint {
+        // Demo APKs are not distributed and intentionally have no launcher icon.
+        disable.addAll(setOf("ManifestOrder", "MissingApplicationIcon"))
+        warningsAsErrors = true
     }
 
     testOptions {
@@ -39,13 +45,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-    }
-
-    applicationVariants.all {
-        outputs.forEach { output ->
-            val apk = output as com.android.build.gradle.api.ApkVariantOutput
-            apk.outputFileName = apk.outputFileName.replace("-release", "")
         }
     }
 
@@ -143,20 +142,20 @@ roborazzi {
 }
 
 // Demo testing tasks
-tasks.register("testDemoKotlin") {
+tasks.register("demoKotlinTest") {
     group = "demo"
     description = "Run all tests for Kotlin demo application"
     dependsOn("testReleaseUnitTest")
 }
 
-tasks.register("testDemoKotlinVisual") {
+tasks.register("demoKotlinTestVisual") {
     group = "demo"
     description = "Run only visual tests for Kotlin demo application"
     dependsOn("verifyRoborazziRelease")
 }
 
-tasks.register("testDemoKotlinVisualSave") {
+tasks.register("demoKotlinRecord") {
     group = "demo"
-    description = "Run visual tests and save screenshots for Kotlin demo application"
+    description = "Record screenshots for Kotlin demo application"
     dependsOn("recordRoborazziRelease")
 }

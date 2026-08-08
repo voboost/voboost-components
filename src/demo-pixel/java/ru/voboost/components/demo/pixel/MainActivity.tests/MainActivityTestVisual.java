@@ -224,7 +224,10 @@ public class MainActivityTestVisual {
             writer.write("Pixel Comparison Report\n");
             writer.write("=======================\n\n");
             writer.write("Reference image not found: " + referenceFile.getName() + "\n");
-            writer.write("Place reference image at: " + referenceFile.getAbsolutePath() + "\n");
+            // Relative path (OUTPUT_DIR + name) so the report is portable across machines
+            // and check-in locations — absolute paths leak the developer's home dir.
+            writer.write("Place reference image at: "
+                    + OUTPUT_DIR + "/" + referenceFile.getName() + "\n");
             writer.write("Actual rendering saved as: " + variantBase + "_2actual.png\n");
         }
     }

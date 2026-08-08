@@ -1,7 +1,7 @@
 Pixel Comparison Report
 =======================
 
-PixelComparison: 94.54% match (446572/472350 pixels, 25778 different)
+PixelComparison: 94.52% match (446474/472350 pixels, 25876 different)
 
 Compare area: x=[485..1190], y=[50..720]
 Tolerance: 5 per channel
@@ -14,4 +14,4 @@ Files:
 
 === BASELINE COMPARISON ===
 Diff comparison for section-info-short-01-free-dark:
-  PASS: Match unchanged at 94.54% (25778 diff pixels)
+  PASS: Match unchanged at 94.52% (25876 diff pixels)

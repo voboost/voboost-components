@@ -67,6 +67,10 @@ class LocalizableTextView(context: Context, textSizePx: Float, role: Int) :
         resolve()
     }
 
+    override fun getCurrentTheme(): Theme? {
+        return currentTheme
+    }
+
     override fun propagateTheme(theme: Theme) {
         // Leaf view
     }

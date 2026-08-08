@@ -8,10 +8,12 @@ android {
 
     defaultConfig {
         minSdk = 28 // Android 9 for automotive compatibility
-        targetSdk = 30
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles("consumer-rules.pro")
+    }
+
+    lint {
+        targetSdk = 28
+        warningsAsErrors = true
     }
 
     buildTypes {

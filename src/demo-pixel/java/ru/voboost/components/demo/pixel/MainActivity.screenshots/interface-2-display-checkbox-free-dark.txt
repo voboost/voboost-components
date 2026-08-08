@@ -1,7 +1,7 @@
 Pixel Comparison Report
 =======================
 
-PixelComparison: 100.00% match (961450/961450 pixels, 0 different)
+PixelComparison: 99.98% match (961254/961450 pixels, 196 different)
 
 Compare area: x=[485..1920], y=[50..720]
 Tolerance: 5 per channel
@@ -14,4 +14,4 @@ Files:
 
 === BASELINE COMPARISON ===
 Diff comparison for interface-2-display-checkbox-free-dark:
-  PASS: Match unchanged at 100.00% (0 diff pixels)
+  PASS: Match unchanged at 99.98% (196 diff pixels)

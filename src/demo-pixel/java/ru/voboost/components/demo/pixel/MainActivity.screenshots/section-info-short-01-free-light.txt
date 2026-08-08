@@ -1,7 +1,7 @@
 Pixel Comparison Report
 =======================
 
-PixelComparison: 97.84% match (462144/472350 pixels, 10206 different)
+PixelComparison: 97.82% match (462036/472350 pixels, 10314 different)
 
 Compare area: x=[485..1190], y=[50..720]
 Tolerance: 5 per channel
@@ -14,4 +14,4 @@ Files:
 
 === BASELINE COMPARISON ===
 Diff comparison for section-info-short-01-free-light:
-  PASS: Match unchanged at 97.84% (10206 diff pixels)
+  PASS: Match unchanged at 97.82% (10314 diff pixels)

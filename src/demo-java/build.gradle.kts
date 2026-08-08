@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "ru.voboost.components.demo.java"
         minSdk = 28 // Android 9 for automotive compatibility
-        targetSdk = 30
+        targetSdk = 28
         versionCode = 1
         versionName = "1.0"
 
@@ -20,6 +20,12 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+    }
+
+    lint {
+        // Demo APKs are not distributed and intentionally have no launcher icon.
+        disable.addAll(setOf("ManifestOrder", "MissingApplicationIcon"))
+        warningsAsErrors = true
     }
 
     testOptions {
@@ -39,13 +45,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-    }
-
-    applicationVariants.all {
-        outputs.forEach { output ->
-            val apk = output as com.android.build.gradle.api.ApkVariantOutput
-            apk.outputFileName = apk.outputFileName.replace("-release", "")
         }
     }
 
@@ -137,20 +136,20 @@ roborazzi {
 }
 
 // Demo testing tasks
-tasks.register("testDemoJava") {
+tasks.register("demoJavaTest") {
     group = "demo"
     description = "Run all tests for Java demo application"
     dependsOn("testReleaseUnitTest")
 }
 
-tasks.register("testDemoJavaVisual") {
+tasks.register("demoJavaTestVisual") {
     group = "demo"
     description = "Run only visual tests for Java demo application"
     dependsOn("verifyRoborazziRelease")
 }
 
-tasks.register("testDemoJavaVisualSave") {
+tasks.register("demoJavaRecord") {
     group = "demo"
-    description = "Run visual tests and save screenshots for Java demo application"
+    description = "Record screenshots for Java demo application"
     dependsOn("recordRoborazziRelease")
 }

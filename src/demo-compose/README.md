@@ -48,8 +48,8 @@ Unlike `demo-java` and `demo-kotlin` which use traditional Android Views with `s
 ./gradlew :demo-compose:installDebug
 
 # Build using main project convenience tasks
-./gradlew buildDemoCompose
-./gradlew installDemoCompose
+./gradlew demoComposeBuild
+./gradlew demoComposeInstall
 ```
 
 ### Build All Demos
@@ -109,14 +109,14 @@ Standard test scenarios:
 ### Complete Validation
 ```bash
 # Full validation (build + test + screenshots)
-./gradlew validateDemosComplete
+./gradlew demosValidate
 ```
 
 ## Running the Demo
 
 1. **Build and Install**:
    ```bash
-   ./gradlew installDemoCompose
+   ./gradlew demoComposeInstall
    ```
 
 2. **Launch**: Find "Compose Demo" app on your device/emulator
@@ -161,7 +161,7 @@ fun RadioExample() {
 
     Radio(
         buttons = buttons,
-        lang = Language.EN,
+        language = Language.EN,
         theme = Theme.FREE_LIGHT,
         value = selectedValue,
         onValueChange = { newValue ->

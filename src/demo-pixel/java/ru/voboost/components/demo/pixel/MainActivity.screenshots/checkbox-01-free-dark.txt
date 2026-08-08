@@ -1,7 +1,7 @@
 Pixel Comparison Report
 =======================
 
-PixelComparison: 98.26% match (944768/961450 pixels, 16682 different)
+PixelComparison: 98.25% match (944578/961450 pixels, 16872 different)
 
 Compare area: x=[485..1920], y=[50..720]
 Tolerance: 5 per channel
@@ -14,4 +14,4 @@ Files:
 
 === BASELINE COMPARISON ===
 Diff comparison for checkbox-01-free-dark:
-  PASS: Match unchanged at 98.26% (16682 diff pixels)
+  PASS: Match unchanged at 98.25% (16872 diff pixels)

@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
         setupComponentHierarchy();
     }
 
+    @SuppressWarnings("deprecation") // The pixel reference device uses the legacy flags.
     private void setupFullScreenMode() {
         try {
             getWindow().getDecorView().setSystemUiVisibility(

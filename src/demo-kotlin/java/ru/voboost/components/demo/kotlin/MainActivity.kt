@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     /**
      * Enables full-screen immersive mode for the automotive display.
      */
+    @Suppress("DEPRECATION") // Required for the Android 9-10 compatibility branch.
     private fun setupFullScreenMode() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

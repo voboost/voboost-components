@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
         updateAllComponents();
     }
 
+    @SuppressWarnings("deprecation") // Required for the Android 9-10 compatibility branch.
     private void setupFullScreenMode() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

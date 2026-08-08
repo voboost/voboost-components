@@ -39,8 +39,8 @@ This demo showcases:
 ./gradlew :demo-java:installDebug
 
 # Build using main project convenience tasks
-./gradlew buildDemoJava
-./gradlew installDemoJava
+./gradlew demoJavaBuild
+./gradlew demoJavaInstall
 ```
 
 ### Build All Demos
@@ -100,14 +100,14 @@ Standard test scenarios:
 ### Complete Validation
 ```bash
 # Full validation (build + test + screenshots)
-./gradlew validateDemosComplete
+./gradlew demosValidate
 ```
 
 ## Running the Demo
 
 1. **Build and Install**:
    ```bash
-   ./gradlew installDemoJava
+   ./gradlew demoJavaInstall
    ```
 
 2. **Launch**: Find "Java Demo" app on your device/emulator

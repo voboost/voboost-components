@@ -1,23 +1,23 @@
 {
   "interface-2-display-free-dark": {
-    "matchPercent": 96.36670170275384,
+    "matchPercent": 96.334748791255,
     "totalPixels": 1189250,
-    "differentPixels": 43209
+    "differentPixels": 43589
   },
   "button-01-free-dark": {
-    "matchPercent": 98.80025225982762,
+    "matchPercent": 98.75232289257936,
     "totalPixels": 1189250,
-    "differentPixels": 14268
+    "differentPixels": 14838
   },
   "interface-2-display-checkbox-free-dark": {
-    "matchPercent": 100,
+    "matchPercent": 99.97961412449945,
     "totalPixels": 961450,
-    "differentPixels": 0
+    "differentPixels": 196
   },
   "checkbox-01-free-dark": {
-    "matchPercent": 98.26491237193822,
+    "matchPercent": 98.24515055385095,
     "totalPixels": 961450,
-    "differentPixels": 16682
+    "differentPixels": 16872
   },
   "checkbox-02-free-dark": {
     "matchPercent": 98.62676166207291,
@@ -25,14 +25,14 @@
     "differentPixels": 13203
   },
   "button-checkbox-radio-free-dark": {
-    "matchPercent": 99.37219824223828,
+    "matchPercent": 99.33267460606376,
     "totalPixels": 961450,
-    "differentPixels": 6036
+    "differentPixels": 6416
   },
   "section-info-short-01-free-dark": {
-    "matchPercent": 94.54260611834445,
+    "matchPercent": 94.52185879115063,
     "totalPixels": 472350,
-    "differentPixels": 25778
+    "differentPixels": 25876
   },
   "section-info-short-02-free-dark": {
     "matchPercent": 95.20371794871795,
@@ -40,9 +40,9 @@
     "differentPixels": 37411
   },
   "section-info-short-01-free-light": {
-    "matchPercent": 97.83931406795809,
+    "matchPercent": 97.81644966656081,
     "totalPixels": 472350,
-    "differentPixels": 10206
+    "differentPixels": 10314
   },
   "section-info-short-02-free-light": {
     "matchPercent": 97.77884615384616,

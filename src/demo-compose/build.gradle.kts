@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "ru.voboost.components.demo.compose"
         minSdk = 28 // Android 9 for automotive compatibility
-        targetSdk = 30
+        targetSdk = 28
         versionCode = 1
         versionName = "1.0"
 
@@ -21,6 +21,15 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+    }
+
+    lint {
+        // Demo APKs are not shipped; they intentionally have no launcher icon.
+        // Compose's bundled lint registry targets a different lint API version.
+        disable.addAll(
+            setOf("ManifestOrder", "MissingApplicationIcon", "ObsoleteLintCustomCheck"),
+        )
+        warningsAsErrors = true
     }
 
     testOptions {
@@ -43,13 +52,6 @@ android {
         }
     }
 
-    applicationVariants.all {
-        outputs.forEach { output ->
-            val apk = output as com.android.build.gradle.api.ApkVariantOutput
-            apk.outputFileName = apk.outputFileName.replace("-release", "")
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -65,6 +67,10 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // The prebuilt AndroidX path library is intentionally packaged as-is.
+            keepDebugSymbols += "**/libandroidx.graphics.path.so"
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/*.kotlin_module"
@@ -149,20 +155,20 @@ roborazzi {
 }
 
 // Demo testing tasks
-tasks.register("testDemoCompose") {
+tasks.register("demoComposeTest") {
     group = "demo"
     description = "Run all tests for Compose demo application"
     dependsOn("testReleaseUnitTest")
 }
 
-tasks.register("testDemoComposeVisual") {
+tasks.register("demoComposeTestVisual") {
     group = "demo"
     description = "Run only visual tests for Compose demo application"
     dependsOn("verifyRoborazziRelease")
 }
 
-tasks.register("testDemoComposeVisualSave") {
+tasks.register("demoComposeRecord") {
     group = "demo"
-    description = "Run visual tests and save screenshots for Compose demo application"
+    description = "Record screenshots for Compose demo application"
     dependsOn("recordRoborazziRelease")
 }

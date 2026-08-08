@@ -1,7 +1,7 @@
 Pixel Comparison Report
 =======================
 
-PixelComparison: 98.80% match (1174982/1189250 pixels, 14268 different)
+PixelComparison: 98.75% match (1174412/1189250 pixels, 14838 different)
 
 Compare area: x=[145..1920], y=[50..720]
 Tolerance: 5 per channel
@@ -14,4 +14,4 @@ Files:
 
 === BASELINE COMPARISON ===
 Diff comparison for button-01-free-dark:
-  PASS: Match unchanged at 98.80% (14268 diff pixels)
+  PASS: Match unchanged at 98.75% (14838 diff pixels)

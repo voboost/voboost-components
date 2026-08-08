@@ -123,6 +123,9 @@ fun ScreenWrapper(
         }.toTypedArray()
     }
 
+    // Wave 1: the demo intentionally stays on the array-based Screen overload.
+    // The keyed Compose content API (Layer 3 — preferred, Screen with a
+    // ScreenContentScope.content lambda) is the Wave 2 migration; see Screen.md.
     ru.voboost.components.screen.Screen(
         tabs = DemoContent.getTabItems(),
         panels = panels,

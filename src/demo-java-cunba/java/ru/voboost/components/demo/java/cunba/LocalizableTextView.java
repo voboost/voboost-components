@@ -71,6 +71,11 @@ public class LocalizableTextView extends AppCompatTextView implements IThemable,
     }
 
     @Override
+    public Theme getCurrentTheme() {
+        return currentTheme;
+    }
+
+    @Override
     public void propagateTheme(Theme theme) {
         // Leaf view
     }

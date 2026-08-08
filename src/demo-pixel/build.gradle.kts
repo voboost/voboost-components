@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "ru.voboost.components.demo.pixel"
         minSdk = 28
-        targetSdk = 30
+        targetSdk = 28
         versionCode = 1
         versionName = "1.0"
 
@@ -19,6 +19,13 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+    }
+
+    lint {
+        // Pixel-comparison output is deterministic test data, and this demo APK
+        // is never distributed as a launcher application.
+        disable.addAll(setOf("DefaultLocale", "ManifestOrder", "MissingApplicationIcon"))
+        warningsAsErrors = true
     }
 
     testOptions {
@@ -38,13 +45,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-    }
-
-    applicationVariants.all {
-        outputs.forEach { output ->
-            val apk = output as com.android.build.gradle.api.ApkVariantOutput
-            apk.outputFileName = apk.outputFileName.replace("-release", "")
         }
     }
 
@@ -153,7 +153,7 @@ roborazzi {
 
 // Custom clear task that ONLY deletes generated files (_2actual, _3diff, _4magenta)
 // NEVER deletes _1original.png reference images from real vehicle hardware
-tasks.register("clearRoborazziSafe") {
+tasks.register("demoPixelClearRoborazzi") {
     group = "verification"
     description = "Clear only generated roborazzi files, preserving _1original.png references"
     doFirst {
@@ -171,16 +171,16 @@ tasks.register("clearRoborazziSafe") {
     }
 }
 
-tasks.register("save") {
+tasks.register("demoPixelSave") {
     group = "demo"
-    description = "Generate screenshots and comparison reports"
+    description = "Generate Pixel demo screenshots and comparison reports"
     dependsOn("testReleaseUnitTest")
 }
 
-tasks.register("verify") {
+tasks.register("demoPixelVerify") {
     group = "demo"
-    description = "Run tests and validate (runs save first, then checks reports)"
-    dependsOn("save")
+    description = "Run Pixel demo tests and validate (runs save first, then checks reports)"
+    dependsOn("demoPixelSave")
     doLast {
         val screenshotsDir = file("java/ru/voboost/components/demo/pixel/MainActivity.screenshots")
         val reports = screenshotsDir.listFiles { _, name -> name.endsWith(".txt") } ?: emptyArray()

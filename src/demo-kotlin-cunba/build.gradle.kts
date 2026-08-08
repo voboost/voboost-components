@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "ru.voboost.components.demo.kotlin.cunba"
         minSdk = 28 // Android 9 for automotive compatibility
-        targetSdk = 30
+        targetSdk = 28
         versionCode = 1
         versionName = "1.0"
 
@@ -20,6 +20,15 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+    }
+
+    lint {
+        // Fixed-pixel QR assets and programmatically constructed views are part
+        // of this vehicle-only demo; the demo APK is not distributed.
+        disable.addAll(
+            setOf("IconLocation", "ManifestOrder", "MissingApplicationIcon", "ViewConstructor"),
+        )
+        warningsAsErrors = true
     }
 
     testOptions {
@@ -39,13 +48,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-    }
-
-    applicationVariants.all {
-        outputs.forEach { output ->
-            val apk = output as com.android.build.gradle.api.ApkVariantOutput
-            apk.outputFileName = apk.outputFileName.replace("-release", "")
         }
     }
 
@@ -144,20 +146,20 @@ roborazzi {
 }
 
 // Demo testing tasks
-tasks.register("testDemoKotlinCunba") {
+tasks.register("demoCunbaKotlinTest") {
     group = "demo"
-    description = "Run all tests for Kotlin CunBA demo application"
+    description = "Run all tests for CunBA Kotlin demo application"
     dependsOn("testReleaseUnitTest")
 }
 
-tasks.register("testDemoKotlinCunbaVisual") {
+tasks.register("demoCunbaKotlinTestVisual") {
     group = "demo"
-    description = "Run only visual tests for Kotlin CunBA demo application"
+    description = "Run only visual tests for CunBA Kotlin demo application"
     dependsOn("verifyRoborazziRelease")
 }
 
-tasks.register("testDemoKotlinCunbaVisualSave") {
+tasks.register("demoCunbaKotlinRecord") {
     group = "demo"
-    description = "Run visual tests and save screenshots for Kotlin CunBA demo application"
+    description = "Record screenshots for CunBA Kotlin demo application"
     dependsOn("recordRoborazziRelease")
 }

@@ -39,8 +39,8 @@ This demo showcases:
 ./gradlew :demo-kotlin:installDebug
 
 # Build using main project convenience tasks
-./gradlew buildDemoKotlin
-./gradlew installDemoKotlin
+./gradlew demoKotlinBuild
+./gradlew demoKotlinInstall
 ```
 
 ### Build All Demos
@@ -100,14 +100,14 @@ Standard test scenarios:
 ### Complete Validation
 ```bash
 # Full validation (build + test + screenshots)
-./gradlew validateDemosComplete
+./gradlew demosValidate
 ```
 
 ## Running the Demo
 
 1. **Build and Install**:
    ```bash
-   ./gradlew installDemoKotlin
+   ./gradlew demoKotlinInstall
    ```
 
 2. **Launch**: Find "Kotlin Demo" app on your device/emulator
