@@ -12,13 +12,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Map;
+import java.util.Objects;
 
 import ru.voboost.components.font.Font;
 import ru.voboost.components.i18n.ILocalizable;
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.IThemable;
 import ru.voboost.components.theme.Theme;
-import ru.voboost.components.button.ButtonContainerDimensions;
 
 /**
  * Button component — pill-shaped button with optional title, description above, and description
@@ -60,12 +60,6 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
     private int marginBottom = 0;
     private boolean marginSet = false;
 
-    // Custom padding (optional, overrides default)
-    private Integer paddingTop = null;
-    private Integer paddingBottom = null;
-    private Integer paddingLeft = null;
-    private Integer paddingRight = null;
-
     public int getMarginLeft() { return marginLeft; }
     public int getMarginTop() { return marginTop; }
     public int getMarginRight() { return marginRight; }
@@ -89,11 +83,16 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
      * @param bottom bottom padding in pixels
      */
     public void padding(int left, int top, int right, int bottom) {
-        this.paddingLeft = left;
-        this.paddingTop = top;
-        this.paddingRight = right;
-        this.paddingBottom = bottom;
         primitive.padding(left, top, right, bottom);
+    }
+
+    /**
+     * Clears all per-side padding overrides, restoring the default behavior where unset sides
+     * fall back to {@code ButtonDimensions.PADDING_HORIZONTAL_PX} (horizontal) and 0 (vertical).
+     * Idempotent and safe to call on the main thread.
+     */
+    public void resetPadding() {
+        primitive.resetPadding();
     }
 
     public Button(Context context) {
@@ -141,6 +140,7 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
 
         // ButtonPrimitive (canvas-based pill button)
         primitive = new ButtonPrimitive(ctx);
+        primitive.setOnClickListener(ignored -> Button.this.performClick());
         row.addView(primitive, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -178,6 +178,9 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
 
     /** Sets the description text to the right (localized, multi-line). */
     public void setDescription(Map<String, String> description) {
+        if (Objects.equals(this.descData, description)) {
+            return;
+        }
         this.descData = description;
         updateTexts();
     }
@@ -205,8 +208,29 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
     }
 
     /** Sets the click listener. */
+    @Override
     public void setOnClickListener(android.view.View.OnClickListener listener) {
-        primitive.setOnClickListener(listener);
+        super.setOnClickListener(listener);
+    }
+
+    @Override
+    public boolean performClick() {
+        return isEnabled() && super.performClick();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Always returns false: Button is a layout container, not a touch surface.
+     * The real touch target is the child {@link ButtonPrimitive}, which receives events
+     * via {@link #dispatchTouchEvent} → super (LinearLayout distribution). This method
+     * is only reached when no child consumes the event (touch fell through), in which
+     * case Button has nothing to do. Click handling is wired through
+     * {@code primitive.setOnClickListener(... -> performClick())}.
+     */
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        return false;
     }
 
     @Override
@@ -222,7 +246,10 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        return primitive.dispatchTouchEvent(event);
+        if (!isEnabled()) {
+            return false;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     // --- Theme & Language ---
@@ -245,6 +272,16 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
     public void setLanguage(Language language) {
         if (language == null) throw new IllegalArgumentException("Language cannot be null");
         this.currentLanguage = language;
+        updateTexts();
+    }
+
+    /**
+     * Clears the active language so localized text falls back to the default ("en") code.
+     * Idempotent and safe to call on the main thread. This is the null-reset counterpart of
+     * {@link #setLanguage(Language)}, which rejects null to protect Java callers.
+     */
+    public void resetLanguage() {
+        this.currentLanguage = null;
         updateTexts();
     }
 

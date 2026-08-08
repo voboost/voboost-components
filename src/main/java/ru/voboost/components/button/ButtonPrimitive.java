@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -40,6 +41,13 @@ class ButtonPrimitive extends View implements IThemable {
     // Reusable drawing objects (performance optimization)
     private final RectF drawRect = new RectF();
 
+    // Synthetic bold typeface for boldText buttons. The vehicle's original button
+    // rendering uses a synthetic bold derived from the regular font (Typeface.BOLD
+    // over Regular), NOT the real bold-ascii asset — the real asset is too heavy and
+    // positions differently. This is a Button-specific detail (not a Font API): the
+    // synthetic typeface is cached statically so all Button instances share one.
+    private static Typeface syntheticBold;
+
     public ButtonPrimitive(Context context) {
         super(context);
         init();
@@ -73,7 +81,10 @@ class ButtonPrimitive extends View implements IThemable {
 
     private void loadFont() {
         if (boldText && text != null && !text.isEmpty()) {
-            textPaint.setTypeface(Font.getSemiBold(getContext()));
+            if (syntheticBold == null) {
+                syntheticBold = Typeface.create(Font.getRegular(getContext()), Typeface.BOLD);
+            }
+            textPaint.setTypeface(syntheticBold);
         } else {
             textPaint.setTypeface(Font.getRegular(getContext()));
         }
@@ -176,6 +187,20 @@ class ButtonPrimitive extends View implements IThemable {
     }
 
     /**
+     * Clears all per-side padding overrides so each side falls back to its default
+     * ({@link ButtonDimensions#PADDING_HORIZONTAL_PX} for horizontal, 0 for vertical).
+     * Idempotent and safe to call on the main thread.
+     */
+    public void resetPadding() {
+        this.paddingLeft = null;
+        this.paddingTop = null;
+        this.paddingRight = null;
+        this.paddingBottom = null;
+        requestLayout();
+        invalidate();
+    }
+
+    /**
      * Sets the enabled state.
      *
      * @param enabled true to enable, false to disable
@@ -185,6 +210,9 @@ class ButtonPrimitive extends View implements IThemable {
         if (this.isEnabled != enabled) {
             this.isEnabled = enabled;
             super.setEnabled(enabled);
+            if (!enabled) {
+                isPressed = false;
+            }
             invalidate();
         }
     }

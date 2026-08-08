@@ -6,6 +6,8 @@ import android.content.Context;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.Collections;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -274,5 +276,79 @@ public class ButtonTestUnit {
                 .build();
         assertTrue("Builder with marginBottom must set marginSet", btn.isMarginSet());
         assertEquals(44, btn.getMarginBottom());
+    }
+
+    @Test
+    public void testPerformClickUsesOuterButtonIdentity() {
+        final View[] callbackView = {null};
+        final int[] calls = {0};
+        button.setOnClickListener(view -> {
+            callbackView[0] = view;
+            calls[0]++;
+        });
+
+        assertTrue(button.performClick());
+        assertEquals(1, calls[0]);
+        assertSame(button, callbackView[0]);
+        assertTrue(button.isClickable());
+    }
+
+    @Test
+    public void testDisableMidGestureDoesNotLeaveAnOrphanClick() {
+        final int[] calls = {0};
+        button.setOnClickListener(view -> calls[0]++);
+        button.measure(View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        button.layout(0, 0, 500, 100);
+        View row = button.getChildAt(2);
+        View primitive = ((android.view.ViewGroup) row).getChildAt(0);
+        float x = row.getLeft() + primitive.getLeft() + primitive.getWidth() / 2f;
+        float y = row.getTop() + primitive.getTop() + primitive.getHeight() / 2f;
+
+        dispatch(button, MotionEvent.ACTION_DOWN, x, y);
+        button.setEnabled(false);
+        button.setEnabled(true);
+        dispatch(button, MotionEvent.ACTION_UP, x, y);
+        assertEquals(0, calls[0]);
+
+        tap(button, x, y);
+        assertEquals(1, calls[0]);
+    }
+
+    @Test
+    public void testTitleAndDescriptionAreNotButtonHitTargets() {
+        final int[] calls = {0};
+        button.setLanguage(ru.voboost.components.i18n.Language.EN);
+        button.setTitle(Collections.singletonMap("en", "Title"));
+        button.setDescriptionAbove(Collections.singletonMap("en", "Above"));
+        button.setDescription(Collections.singletonMap("en", "Side"));
+        button.setOnClickListener(view -> calls[0]++);
+        button.measure(View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        button.layout(0, 0, 500, 300);
+
+        View title = button.getChildAt(0);
+        tap(button, title.getLeft() + title.getWidth() / 2f, title.getTop() + title.getHeight() / 2f);
+        View description = button.getChildAt(1);
+        tap(button, description.getLeft() + description.getWidth() / 2f,
+                description.getTop() + description.getHeight() / 2f);
+        assertEquals(0, calls[0]);
+
+        View row = button.getChildAt(2);
+        View primitive = ((android.view.ViewGroup) row).getChildAt(0);
+        tap(button, row.getLeft() + primitive.getLeft() + primitive.getWidth() / 2f,
+                row.getTop() + primitive.getTop() + primitive.getHeight() / 2f);
+        assertEquals(1, calls[0]);
+    }
+
+    private static void tap(View view, float x, float y) {
+        dispatch(view, MotionEvent.ACTION_DOWN, x, y);
+        dispatch(view, MotionEvent.ACTION_UP, x, y);
+    }
+
+    private static void dispatch(View view, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
     }
 }

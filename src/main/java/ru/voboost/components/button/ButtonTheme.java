@@ -40,17 +40,6 @@ class ButtonDimensions {
 }
 
 /**
- * Dimension constants for Button container padding.
- * All values are in pixels (automotive requirement).
- */
-class ButtonContainerDimensions {
-    /** Container left padding */
-    public static final int CONTAINER_PADDING_LEFT_PX = 0;
-    /** Container bottom padding */
-    public static final int CONTAINER_PADDING_BOTTOM_PX = 42;
-}
-
-/**
  * Predefined color schemes for all supported themes and styles.
  */
 class ButtonColorSchemes {
