@@ -3,15 +3,22 @@ package ru.voboost.components.dialog;
 import static org.junit.Assert.*;
 
 import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.activity.ComponentActivity;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
 import ru.voboost.components.theme.Theme;
+import ru.voboost.components.button.Button;
 
 /**
  * Unit tests for Dialog component.
@@ -189,5 +196,102 @@ public class DialogTestUnit {
         dialog.show(); // Show again
         assertTrue("Dialog should still be showing", dialog.isShowing());
         dialog.dismiss();
+    }
+
+    @Test
+    public void openDialogUpdatesContentThemeAndCallbacksWithoutRecreate() {
+        ComponentActivity activity = Robolectric.buildActivity(ComponentActivity.class).setup().get();
+        Dialog dialog = new Dialog(activity);
+        final int[] firstCalls = {0};
+        final int[] secondCalls = {0};
+        dialog.setTheme(Theme.FREE_DARK);
+        dialog.setTitle("Old title");
+        dialog.setMessage("Old message");
+        dialog.setConfirmButton("Old confirm", () -> firstCalls[0]++);
+        dialog.setCancelButton("Old cancel", () -> firstCalls[0]++);
+        dialog.show();
+        Button staleConfirm = findButton(dialog.getPopupForTest().getOverlayViewForTest(), "Old confirm");
+
+        dialog.setTheme(Theme.FREE_LIGHT);
+        dialog.setTitle("New title");
+        dialog.setMessage("New message");
+        dialog.setConfirmButton("New confirm", () -> secondCalls[0]++);
+        dialog.setCancelButton("New cancel", () -> secondCalls[0]++);
+
+        assertEquals(Theme.FREE_LIGHT, dialog.getCurrentTheme());
+        assertNotNull(findText(dialog.getPopupForTest().getOverlayViewForTest(), "New title"));
+        assertNotNull(findText(dialog.getPopupForTest().getOverlayViewForTest(), "New message"));
+        assertFalse(staleConfirm.isAttachedToWindow());
+        staleConfirm.performClick();
+        assertEquals(0, firstCalls[0]);
+        assertEquals(0, secondCalls[0]);
+
+        findButton(dialog.getPopupForTest().getOverlayViewForTest(), "New confirm").performClick();
+        assertEquals(0, firstCalls[0]);
+        assertEquals(1, secondCalls[0]);
+        dialog.getPopupForTest().dismiss();
+        activity.finish();
+    }
+
+    @Test
+    public void clearingButtonsWhileOpenRemovesViewsAndCallbacks() {
+        ComponentActivity activity = Robolectric.buildActivity(ComponentActivity.class).setup().get();
+        Dialog dialog = new Dialog(activity);
+        final int[] calls = {0};
+        dialog.setTheme(Theme.FREE_DARK);
+        dialog.setConfirmButton("Confirm", () -> calls[0]++);
+        dialog.setCancelButton("Cancel", () -> calls[0]++);
+        dialog.show();
+        Button staleConfirm = findButton(dialog.getPopupForTest().getOverlayViewForTest(), "Confirm");
+        Button staleCancel = findButton(dialog.getPopupForTest().getOverlayViewForTest(), "Cancel");
+
+        dialog.clearConfirmButton();
+        dialog.clearCancelButton();
+
+        assertNull(findButtonOrNull(dialog.getPopupForTest().getOverlayViewForTest(), "Confirm"));
+        assertNull(findButtonOrNull(dialog.getPopupForTest().getOverlayViewForTest(), "Cancel"));
+        staleConfirm.performClick();
+        staleCancel.performClick();
+        assertEquals(0, calls[0]);
+        dialog.getPopupForTest().dismiss();
+        activity.finish();
+    }
+
+    private static TextView findText(View view, String text) {
+        if (view instanceof TextView && text.contentEquals(((TextView) view).getText())) {
+            return (TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                TextView result = findText(group.getChildAt(index), text);
+                if (result != null) {
+                    return result;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Button findButton(View view, String text) {
+        Button button = findButtonOrNull(view, text);
+        assertNotNull("Button not found: " + text, button);
+        return button;
+    }
+
+    private static Button findButtonOrNull(View view, String text) {
+        if (view instanceof Button && text.equals(((Button) view).getText())) {
+            return (Button) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                Button result = findButtonOrNull(group.getChildAt(index), text);
+                if (result != null) {
+                    return result;
+                }
+            }
+        }
+        return null;
     }
 }

@@ -7,6 +7,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.MainThread;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.Objects;
 
 import ru.voboost.components.button.Button;
 import ru.voboost.components.button.ButtonStyle;
@@ -35,6 +39,8 @@ public class Dialog {
     private Runnable onConfirm;
     private Runnable onCancel;
     private Runnable onDismiss;
+    private Button confirmButtonView;
+    private Button cancelButtonView;
     private ButtonStyle confirmButtonStyle = ButtonStyle.PRIMARY;
     private ButtonStyle cancelButtonStyle = ButtonStyle.SECONDARY;
 
@@ -44,6 +50,11 @@ public class Dialog {
     public Dialog(Context context) {
         this.context = context;
         this.popup = new Popup(context);
+        this.popup.setOnDismissAction(() -> {
+            if (onDismiss != null) {
+                onDismiss.run();
+            }
+        });
     }
 
     // --- Public API ---
@@ -53,9 +64,13 @@ public class Dialog {
         if (theme == null) {
             throw new IllegalArgumentException("Theme cannot be null");
         }
+        if (currentTheme == theme) {
+            return;
+        }
         this.currentTheme = theme;
         this.colors = DialogTheme.getColors(theme);
         this.popup.setTheme(theme);
+        refreshVisibleContent();
     }
 
     @MainThread
@@ -65,8 +80,11 @@ public class Dialog {
 
     @MainThread
     public void setTitle(String title) {
+        if (Objects.equals(this.title, title)) {
+            return;
+        }
         this.title = title;
-        resetContentBuild();
+        contentChanged();
     }
 
     public String getTitle() {
@@ -75,8 +93,11 @@ public class Dialog {
 
     @MainThread
     public void setMessage(String message) {
+        if (Objects.equals(this.message, message)) {
+            return;
+        }
         this.message = message;
-        resetContentBuild();
+        contentChanged();
     }
 
     public String getMessage() {
@@ -88,9 +109,12 @@ public class Dialog {
         if (text == null || text.trim().isEmpty()) {
             throw new IllegalArgumentException("Confirm button text cannot be null or empty");
         }
+        if (Objects.equals(confirmText, text) && onConfirm == action) {
+            return;
+        }
         this.confirmText = text;
         this.onConfirm = action;
-        resetContentBuild();
+        contentChanged();
     }
 
     @MainThread
@@ -98,9 +122,34 @@ public class Dialog {
         if (text == null || text.trim().isEmpty()) {
             throw new IllegalArgumentException("Cancel button text cannot be null or empty");
         }
+        if (Objects.equals(cancelText, text) && onCancel == action) {
+            return;
+        }
         this.cancelText = text;
         this.onCancel = action;
-        resetContentBuild();
+        contentChanged();
+    }
+
+    /** Removes the confirm button and releases its callback. */
+    @MainThread
+    public void clearConfirmButton() {
+        if (confirmText == null && onConfirm == null) {
+            return;
+        }
+        confirmText = null;
+        onConfirm = null;
+        contentChanged();
+    }
+
+    /** Removes the cancel button and releases its callback. */
+    @MainThread
+    public void clearCancelButton() {
+        if (cancelText == null && onCancel == null) {
+            return;
+        }
+        cancelText = null;
+        onCancel = null;
+        contentChanged();
     }
 
     @MainThread
@@ -109,8 +158,8 @@ public class Dialog {
     }
 
     /**
-     * Forces content to be rebuilt on next show().
-     * Use this if you've changed title, message, or buttons after the first show().
+     * Invalidates cached content. An open Dialog is rebuilt immediately by public setters;
+     * this method is retained for callers that explicitly need the next show to rebuild.
      */
     public void rebuildContent() {
         contentBuilt = false;
@@ -124,6 +173,18 @@ public class Dialog {
         contentBuilt = false;
     }
 
+    private void contentChanged() {
+        resetContentBuild();
+        refreshVisibleContent();
+    }
+
+    private void refreshVisibleContent() {
+        if (popup.isShowing() && currentTheme != null) {
+            buildContent();
+            contentBuilt = true;
+        }
+    }
+
     /**
      * Sets the style for the confirm button.
      *
@@ -131,7 +192,14 @@ public class Dialog {
      */
     @MainThread
     public void setConfirmButtonStyle(ButtonStyle style) {
+        if (style == null) {
+            throw new IllegalArgumentException("Confirm button style cannot be null");
+        }
+        if (confirmButtonStyle == style) {
+            return;
+        }
         this.confirmButtonStyle = style;
+        contentChanged();
     }
 
     /**
@@ -141,15 +209,22 @@ public class Dialog {
      */
     @MainThread
     public void setCancelButtonStyle(ButtonStyle style) {
+        if (style == null) {
+            throw new IllegalArgumentException("Cancel button style cannot be null");
+        }
+        if (cancelButtonStyle == style) {
+            return;
+        }
         this.cancelButtonStyle = style;
+        contentChanged();
     }
 
     /**
      * Shows the dialog.
      *
-     * <p>NOTE: Due to performance optimization, content (title, message, buttons)
-     * is built only on the first show(). If you need to change content after
-     * the first show(), call rebuildContent() before calling show() again.
+     * <p>Content is cached while closed. Public setters rebuild an open Dialog immediately
+     * and invalidate a closed Dialog for the next show. Manual rebuildContent() is available
+     * but not normally required.
      *
      * @throws IllegalStateException if theme is not set
      */
@@ -165,11 +240,6 @@ public class Dialog {
             contentBuilt = true;
         }
 
-        popup.setOnDismissListener(() -> {
-            if (onDismiss != null) {
-                onDismiss.run();
-            }
-        });
         popup.show();
     }
 
@@ -183,9 +253,23 @@ public class Dialog {
         return popup.isShowing();
     }
 
+    void dispose() {
+        onConfirm = null;
+        onCancel = null;
+        onDismiss = null;
+        clearButtonViewListeners();
+        popup.clearOnDismissAction();
+        popup.dismiss();
+    }
+
+    Popup getPopupForTest() {
+        return popup;
+    }
+
     // --- Content building ---
 
     private void buildContent() {
+        clearButtonViewListeners();
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -232,11 +316,11 @@ public class Dialog {
 
             // Cancel button (SECONDARY, left)
             if (cancelText != null) {
-                Button cancelButton = new Button(context);
-                cancelButton.setTheme(currentTheme);
-                cancelButton.setStyle(cancelButtonStyle);
-                cancelButton.setText(cancelText);
-                cancelButton.setOnClickListener(v -> {
+                cancelButtonView = new Button(context);
+                cancelButtonView.setTheme(currentTheme);
+                cancelButtonView.setStyle(cancelButtonStyle);
+                cancelButtonView.setText(cancelText);
+                cancelButtonView.setOnClickListener(v -> {
                     if (onCancel != null) {
                         onCancel.run();
                     }
@@ -248,17 +332,17 @@ public class Dialog {
                 if (confirmText != null) {
                     cancelParams.rightMargin = (int) (DialogDimensions.BUTTON_GAP_PX / 2);
                 }
-                cancelButton.setLayoutParams(cancelParams);
-                buttonContainer.addView(cancelButton);
+                cancelButtonView.setLayoutParams(cancelParams);
+                buttonContainer.addView(cancelButtonView);
             }
 
             // Confirm button (PRIMARY, right)
             if (confirmText != null) {
-                Button confirmButton = new Button(context);
-                confirmButton.setTheme(currentTheme);
-                confirmButton.setStyle(confirmButtonStyle);
-                confirmButton.setText(confirmText);
-                confirmButton.setOnClickListener(v -> {
+                confirmButtonView = new Button(context);
+                confirmButtonView.setTheme(currentTheme);
+                confirmButtonView.setStyle(confirmButtonStyle);
+                confirmButtonView.setText(confirmText);
+                confirmButtonView.setOnClickListener(v -> {
                     if (onConfirm != null) {
                         onConfirm.run();
                     }
@@ -270,13 +354,205 @@ public class Dialog {
                 if (cancelText != null) {
                     confirmParams.leftMargin = (int) (DialogDimensions.BUTTON_GAP_PX / 2);
                 }
-                confirmButton.setLayoutParams(confirmParams);
-                buttonContainer.addView(confirmButton);
+                confirmButtonView.setLayoutParams(confirmParams);
+                buttonContainer.addView(confirmButtonView);
             }
 
             layout.addView(buttonContainer);
         }
 
         popup.setPopupContentView(layout);
+    }
+
+    private void clearButtonViewListeners() {
+        if (confirmButtonView != null) {
+            confirmButtonView.setOnClickListener(null);
+            confirmButtonView = null;
+        }
+        if (cancelButtonView != null) {
+            cancelButtonView.setOnClickListener(null);
+            cancelButtonView = null;
+        }
+    }
+
+    // ============================================================
+    // BUILDER API
+    // ============================================================
+
+    /**
+     * Creates a new Builder for a Dialog.
+     *
+     * @param context the Android context (required)
+     * @param theme   the theme applied to the Dialog (required)
+     * @return a new Builder instance
+     */
+    @NonNull
+    public static Builder create(@NonNull Context context, @NonNull Theme theme) {
+        if (context == null) {
+            throw new IllegalArgumentException("Context cannot be null");
+        }
+        if (theme == null) {
+            throw new IllegalArgumentException("Theme cannot be null");
+        }
+        return new Builder(context, theme);
+    }
+
+    /**
+     * Builder for creating configured Dialog instances with a fluent API.
+     *
+     * <p>A button is absent until its {@code confirmButton}/{@code cancelButton} method is
+     * called. Confirm defaults to {@link ButtonStyle#PRIMARY} and cancel to
+     * {@link ButtonStyle#SECONDARY}. {@code build()} creates a configured Dialog but never
+     * calls {@code show()}; the Builder may build multiple independent Dialogs and retains
+     * its configured callbacks while it is retained.
+     */
+    public static final class Builder {
+        private final Context context;
+        private final Theme theme;
+        private String title;
+        private String message;
+        private String confirmText;
+        private Runnable onConfirm;
+        private String cancelText;
+        private Runnable onCancel;
+        private ButtonStyle confirmButtonStyle = ButtonStyle.PRIMARY;
+        private ButtonStyle cancelButtonStyle = ButtonStyle.SECONDARY;
+        private boolean confirmConfigured;
+        private boolean cancelConfigured;
+        private Runnable onDismiss;
+
+        private Builder(@NonNull Context context, @NonNull Theme theme) {
+            this.context = context;
+            this.theme = theme;
+        }
+
+        /**
+         * Sets the dialog title. Pass null for no title.
+         *
+         * @param title the title, or null
+         * @return this Builder
+         */
+        @NonNull
+        public Builder title(@Nullable String title) {
+            this.title = title;
+            return this;
+        }
+
+        /**
+         * Sets the dialog message. Pass null for no message.
+         *
+         * @param message the message, or null
+         * @return this Builder
+         */
+        @NonNull
+        public Builder message(@Nullable String message) {
+            this.message = message;
+            return this;
+        }
+
+        /**
+         * Configures the confirm button with text and an optional click action. Until this is
+         * called the built Dialog has no confirm button.
+         *
+         * @param text      non-null, non-empty button text
+         * @param onConfirm optional click callback, or null
+         * @return this Builder
+         */
+        @NonNull
+        public Builder confirmButton(@NonNull String text, @Nullable Runnable onConfirm) {
+            if (text == null) {
+                throw new IllegalArgumentException("Confirm button text cannot be null");
+            }
+            this.confirmText = text;
+            this.onConfirm = onConfirm;
+            this.confirmConfigured = true;
+            return this;
+        }
+
+        /**
+         * Configures the cancel button with text and an optional click action. Until this is
+         * called the built Dialog has no cancel button.
+         *
+         * @param text      non-null, non-empty button text
+         * @param onCancel  optional click callback, or null
+         * @return this Builder
+         */
+        @NonNull
+        public Builder cancelButton(@NonNull String text, @Nullable Runnable onCancel) {
+            if (text == null) {
+                throw new IllegalArgumentException("Cancel button text cannot be null");
+            }
+            this.cancelText = text;
+            this.onCancel = onCancel;
+            this.cancelConfigured = true;
+            return this;
+        }
+
+        /**
+         * Sets the confirm button style. Confirm defaults to {@link ButtonStyle#PRIMARY}.
+         *
+         * @param style the style (required)
+         * @return this Builder
+         */
+        @NonNull
+        public Builder confirmButtonStyle(@NonNull ButtonStyle style) {
+            if (style == null) {
+                throw new IllegalArgumentException("Confirm button style cannot be null");
+            }
+            this.confirmButtonStyle = style;
+            return this;
+        }
+
+        /**
+         * Sets the cancel button style. Cancel defaults to {@link ButtonStyle#SECONDARY}.
+         *
+         * @param style the style (required)
+         * @return this Builder
+         */
+        @NonNull
+        public Builder cancelButtonStyle(@NonNull ButtonStyle style) {
+            if (style == null) {
+                throw new IllegalArgumentException("Cancel button style cannot be null");
+            }
+            this.cancelButtonStyle = style;
+            return this;
+        }
+
+        /**
+         * Sets the dismiss listener.
+         *
+         * @param onDismiss the dismiss listener, or null
+         * @return this Builder
+         */
+        @NonNull
+        public Builder onDismiss(@Nullable Runnable onDismiss) {
+            this.onDismiss = onDismiss;
+            return this;
+        }
+
+        /**
+         * Builds and returns a configured Dialog. Does not call {@code show()}.
+         *
+         * @return a new Dialog instance
+         */
+        @NonNull
+        public Dialog build() {
+            Dialog dialog = new Dialog(context);
+            dialog.setTheme(theme);
+            dialog.setTitle(title);
+            dialog.setMessage(message);
+            dialog.setConfirmButtonStyle(confirmButtonStyle);
+            dialog.setCancelButtonStyle(cancelButtonStyle);
+            if (confirmConfigured) {
+                dialog.setConfirmButton(confirmText, onConfirm);
+            }
+            if (cancelConfigured) {
+                dialog.setCancelButton(cancelText, onCancel);
+            }
+            if (onDismiss != null) {
+                dialog.setOnDismissListener(onDismiss);
+            }
+            return dialog;
+        }
     }
 }

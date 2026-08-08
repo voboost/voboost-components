@@ -1,9 +1,12 @@
 # Dialog Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | **Dialog** | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | [Font](../font/Font.md) | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Dialog.ru.md)
+
 ## Architecture
 
 - **[Dialog.java](Dialog.java)** — Java: builds content layout, uses Popup as container
-- **[Dialog.kt](Dialog.kt)** — Kotlin Compose wrapper: lifecycle management
+- **[Dialog.compose.kt](Dialog.compose.kt)** — Kotlin Compose wrapper: lifecycle management
 
 Dialog composes our [Popup](../popup/Popup.md) for overlay and our [Button](../button/Button.md) for actions.
 
@@ -19,6 +22,37 @@ dialog.setMessage("Are you sure?");
 dialog.setConfirmButton("Reset", () -> { resetSettings(); });
 dialog.setCancelButton("Cancel", () -> {});
 dialog.show();
+```
+
+### Java Builder (preferred for new Java code)
+
+`Dialog.create(...)` returns a `Builder`. A button is absent until its
+`confirmButton`/`cancelButton` method is called; confirm defaults to `ButtonStyle.PRIMARY`
+and cancel to `ButtonStyle.SECONDARY`. `build()` never calls `show()`; the Builder may build
+multiple independent Dialogs.
+
+```java
+Dialog dialog = Dialog.create(context, Theme.FREE_DARK)
+        .title("Reset Settings")
+        .message("Are you sure?")
+        .confirmButton("Reset", () -> resetSettings())
+        .cancelButton("Cancel", null)
+        .build();
+dialog.show();
+```
+
+### Kotlin (factory)
+
+Use the `dialog()` factory from `DialogFactory.kt` — no `.create()`/`.build()`:
+
+```kotlin
+val dialog = dialog(context, Theme.FREE_DARK) {
+    title("Reset Settings")
+    message("Are you sure?")
+    confirmButton("Reset") { resetSettings() }
+    cancelButton("Cancel", null)
+}
+dialog.show()
 ```
 
 ### Compose
@@ -46,10 +80,17 @@ if (showDialog) {
 
 ```java
 void setTheme(Theme theme)
+Theme getCurrentTheme()
 void setTitle(String title)
+String getTitle()
 void setMessage(String message)
+String getMessage()
 void setConfirmButton(String text, Runnable action)
+void clearConfirmButton()
+void setConfirmButtonStyle(ButtonStyle style)
 void setCancelButton(String text, Runnable action)
+void clearCancelButton()
+void setCancelButtonStyle(ButtonStyle style)
 void setOnDismissListener(Runnable onDismiss)
 void show()
 void dismiss()
@@ -57,21 +98,52 @@ boolean isShowing()
 void rebuildContent()
 ```
 
-### Content Updates
+### Compose
 
-Dialog content (title, message, buttons) is built once on first `show()` for performance.
-If you need to change content after the first show(), call `rebuildContent()` before
-calling `show()` again.
+```kotlin
+@Composable
+fun Dialog(
+    theme: Theme,
+    title: String = "",
+    message: String = "",
+    confirmText: String? = null,
+    cancelText: String? = null,
+    onConfirm: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null,
+    onDialogCreated: ((Dialog) -> Unit)? = null
+)
+```
 
-Example:
+Optional callbacks (`onConfirm`, `onCancel`, `onDismiss`) always reach the latest lambda through
+a single remembered native listener per slot. When an optional callback is `null` its native
+slot is physically cleared and the same remembered listener is reinstalled when it becomes
+non-null again, so `A -> B -> null -> A` never leaves a stale delivery path.
+
+`onDialogCreated` is the one exception — it is a creation-lifecycle callback that runs at most
+once per newly created native Dialog, after its initial properties and listener adapters are
+installed and before the library-owned first `show()`. It is not replayed on recomposition, and
+replacing the callback after creation is not retroactive. It is intended for tests and
+exceptional imperative interop; Compose properties remain authoritative on later updates.
+Disposal dismisses immediately and releases callback references.
+
+## Content Updates
+
+Dialog content can be updated before or after `show()`. While open, title, message, theme,
+button styles, labels, and callbacks update immediately without dismissing or recreating the
+Popup. `clearConfirmButton()` and `clearCancelButton()` remove nullable actions and release
+their listeners. Detached old button views are made inert. When closed, setters invalidate
+the cached content for the next `show()`; manual `rebuildContent()` is not normally needed.
+
 ```java
-dialog.setTitle("Initial Title");
+Dialog dialog = new Dialog(context);
+dialog.setTheme(Theme.FREE_DARK);
+dialog.setTitle("Step 1");
 dialog.show();
 
-// Later...
-dialog.setTitle("Updated Title");
-dialog.rebuildContent(); // Required!
-dialog.show();
+// Later, update content
+dialog.setTitle("Step 2");
+// The visible dialog updates immediately; show() is not called again.
 ```
 
 ## Thread Safety
@@ -92,31 +164,22 @@ new Thread(() -> {
 }).start();
 ```
 
-## Content Updates
-
-Dialog content can be updated at any time before or after `show()`. When content properties (title, message, buttons) change, the dialog will rebuild its content on the next `show()` call.
-
-```java
-Dialog dialog = new Dialog(context);
-dialog.setTheme(Theme.FREE_DARK);
-dialog.setTitle("Step 1");
-dialog.show();
-
-// Later, update content
-dialog.setTitle("Step 2");
-dialog.show(); // Content is rebuilt with new title
-```
-
 ## Animation Duration
 
-Dialog enter/exit animations use `PopupDimensions.ANIMATION_DURATION` (typically ~300ms). Animation timing is handled by the Popup component.
+Dialog uses Popup's 300ms enter and 150ms exit animations.
+
+The Compose wrapper shows once on entering composition, updates the same native Dialog with
+current properties and callbacks after recomposition, removes nullable buttons, and dismisses
+immediately while clearing callback references when it leaves composition.
+Localization is supplied through the string parameters; recomposing with translated title,
+message, or button labels updates the open dialog in place.
 
 ## Validation
 
 Dialog validates input parameters:
 - `setTheme()` throws `IllegalArgumentException` if theme is null
-- `setConfirmButton()` throws `IllegalArgumentException` if text is null or empty
-- `setCancelButton()` throws `IllegalArgumentException` if text is null or empty
+- `setConfirmButton()` throws `IllegalArgumentException` if text is null or whitespace-only
+- `setCancelButton()` throws `IllegalArgumentException` if text is null or whitespace-only
 - `setTitle()` and `setMessage()` accept null (treated as empty)
 
 ```java
@@ -128,23 +191,8 @@ dialog.setMessage(null); // OK - no message shown
 
 // Invalid - throws IllegalArgumentException
 dialog.setConfirmButton("", () -> {}); // Empty text
+dialog.setConfirmButton("   ", () -> {}); // Whitespace-only text
 dialog.setConfirmButton(null, () -> {}); // Null text
-```
-
-### Compose
-
-```kotlin
-@Composable
-fun Dialog(
-    theme: Theme,
-    title: String = "",
-    message: String = "",
-    confirmText: String? = null,
-    cancelText: String? = null,
-    onConfirm: (() -> Unit)? = null,
-    onCancel: (() -> Unit)? = null,
-    onDismiss: (() -> Unit)? = null
-)
 ```
 
 ## File Structure
@@ -152,9 +200,10 @@ fun Dialog(
 ```
 dialog/
 ├── Dialog.java            # Core implementation
-├── Dialog.kt              # Compose wrapper
+├── Dialog.compose.kt              # Compose wrapper
 ├── DialogTheme.java       # Colors, dimensions
-├── Dialog.md              # This doc
+├── Dialog.md              # This doc (English)
+├── Dialog.ru.md           # Russian translation
 ├── Dialog.test/
 │   ├── DialogTestUnit.java
 │   └── DialogTestVisual.java
