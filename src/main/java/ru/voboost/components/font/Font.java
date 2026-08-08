@@ -46,7 +46,6 @@ public final class Font {
     private static volatile Typeface regular;
     private static volatile Typeface boldAscii;
     private static volatile Typeface boldUnicode;
-    private static volatile Typeface semiBold;
 
     private Font() {
         // Prevent instantiation
@@ -71,8 +70,11 @@ public final class Font {
      *
      * <p>
      * If the text contains only ASCII characters, returns the ASCII bold font.
-     * If the text contains any non-ASCII characters (e.g., Cyrillic, CJK),
-     * returns the Unicode bold font which renders these characters correctly.
+     * If the text contains any non-ASCII characters, returns the Unicode bold
+     * font (Inter Medium), whose glyph coverage is Latin and Cyrillic only.
+     * Non-ASCII characters outside that range (e.g., CJK, Arabic, emoji) are NOT
+     * guaranteed to render with the project font and may fall back to the system
+     * font or render as missing-glyph boxes on-device.
      *
      * @param context Android context (used for cache directory access)
      * @param text    the text that will be rendered with this font
@@ -126,21 +128,6 @@ public final class Font {
         regular = null;
         boldAscii = null;
         boldUnicode = null;
-        semiBold = null;
-    }
-
-    /**
-     * Returns the semi-bold (weight 500) typeface based on the Regular font.
-     * Uses the same glyph set as Regular with synthetic weight.
-     *
-     * @param context Android context
-     * @return Semi-bold typeface
-     */
-    public static synchronized Typeface getSemiBold(Context context) {
-        if (semiBold == null) {
-            semiBold = Typeface.create(getRegular(context), Typeface.BOLD);
-        }
-        return semiBold;
     }
 
     /**

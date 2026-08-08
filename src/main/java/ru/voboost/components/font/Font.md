@@ -1,10 +1,13 @@
 # Font Component
 
+[Screen](../screen/Screen.md) | [Tabs](../tabs/Tabs.md) | [Panel](../panel/Panel.md) | [Section](../section/Section.md) | [Radio](../radio/Radio.md) | [Checkbox](../checkbox/Checkbox.md) | [Button](../button/Button.md) | [Buttons](../buttons/Buttons.md) | [Select](../select/Select.md) | [Dialog](../dialog/Dialog.md) | [Popup](../popup/Popup.md) | [Toast](../toast/Toast.md) | [Text](../text/Text.md) | [Hint](../hint/Hint.md) | **Font** | [Theme](../theme/Theme.md) | [Language](../i18n/Language.md)
+**English** | [Русский](Font.ru.md)
+
 Provides the project typeface for all components.
 
 ## Architecture
 
-Single file: **[Font.java](Font.java)** — static utility, no Compose wrapper needed.
+Single source file (**[Font.java](Font.java)**) plus three co-located `.ttf` assets — static utility, no Compose wrapper needed.
 
 Font files are co-located (BEM structure):
 ```
@@ -59,7 +62,7 @@ All public methods in Font are **thread-safe**:
 
 - `getRegular()` — synchronized, caches Typeface instance
 - `getBold()` — synchronized, caches bold font variants (ASCII/Unicode)
-- `clearCache()` — synchronized, resets all cached instances
+- `clearCache()` — synchronized, resets all cached instances (regular, bold ASCII/Unicode)
 
 The component uses static cached Typeface instances that are loaded once and reused.
 All cache access is synchronized to prevent race conditions in multi-threaded environments.

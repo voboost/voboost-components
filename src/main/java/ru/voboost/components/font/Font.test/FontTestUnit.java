@@ -134,34 +134,62 @@ public class FontTestUnit {
 
     @Test
     public void testGetBold_chineseCharacters_returnsUnicodeFont() {
+        // Routing only: non-ASCII routes to the Unicode variant. Glyph coverage
+        // (CJK is NOT covered by Font_bold_unicode.ttf) is asserted separately
+        // in testBoldUnicode_doesNotCoverCjkGlyph; this test only checks routing.
         Typeface font = Font.getBold(context, "你好世界");
 
         assertNotNull("getBold should return non-null for Chinese text", font);
-        assertSame("Chinese text should use Unicode bold font", Font.getBold(context, "Привет"), font);
+        assertSame("Chinese text should route to Unicode bold font", Font.getBold(context, "Привет"), font);
     }
 
     @Test
     public void testGetBold_emoji_returnsUnicodeFont() {
+        // Routing only: non-ASCII routes to the Unicode variant.
         Typeface font = Font.getBold(context, "Hello 👋");
 
         assertNotNull("getBold should return non-null for emoji", font);
-        assertSame("Emoji should use Unicode bold font", Font.getBold(context, "Привет"), font);
+        assertSame("Emoji should route to Unicode bold font", Font.getBold(context, "Привет"), font);
     }
 
     @Test
     public void testGetBold_japaneseCharacters_returnsUnicodeFont() {
+        // Routing only: non-ASCII routes to the Unicode variant.
         Typeface font = Font.getBold(context, "こんにちは");
 
         assertNotNull("getBold should return non-null for Japanese text", font);
-        assertSame("Japanese text should use Unicode bold font", Font.getBold(context, "Привет"), font);
+        assertSame("Japanese text should route to Unicode bold font", Font.getBold(context, "Привет"), font);
     }
 
     @Test
     public void testGetBold_arabicCharacters_returnsUnicodeFont() {
+        // Routing only: non-ASCII routes to the Unicode variant.
         Typeface font = Font.getBold(context, "مرحبا");
 
         assertNotNull("getBold should return non-null for Arabic text", font);
-        assertSame("Arabic text should use Unicode bold font", Font.getBold(context, "Привет"), font);
+        assertSame("Arabic text should route to Unicode bold font", Font.getBold(context, "Привет"), font);
+    }
+
+    // ============================================================
+    // GLYPH COVERAGE TEST
+    // ============================================================
+
+    @Test
+    public void testBoldUnicode_doesNotCoverCjkGlyph() {
+        // Documents the real glyph coverage of Font_bold_unicode.ttf (Inter Medium):
+        // it covers Latin + Cyrillic but has NO CJK glyphs. hasGlyph reports false
+        // for a CJK codepoint, i.e. on-device it falls back to the system font /
+        // renders as a missing-glyph box rather than being drawn by the project font.
+        Typeface unicodeBold = Font.getBold(context, "Привет");
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setTypeface(unicodeBold);
+
+        boolean cjkCovered = paint.hasGlyph("\u4E2D"); // CJK Unified Ideograph "middle"
+
+        assertEquals(
+                "Unicode bold font must NOT claim to cover CJK (Latin+Cyrillic only)",
+                false,
+                cjkCovered);
     }
 
     // ============================================================

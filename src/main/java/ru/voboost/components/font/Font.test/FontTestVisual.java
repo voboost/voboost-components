@@ -28,7 +28,9 @@ import ru.voboost.components.font.Font;
  * Tests font rendering for:
  * - Regular font (various languages and character sets)
  * - Bold ASCII font (English text, numbers, special characters)
- * - Bold Unicode font (Russian, Chinese, Japanese, Arabic, emoji, mixed)
+ * - Bold Unicode font (Russian/Cyrillic + Latin, which the unicode bold font
+ *   covers; CJK/Arabic/emoji samples are kept to document the expected
+ *   missing-glyph/system-font fallback behavior, not correct rendering)
  * - Different text sizes
  *
  * Follows the same pattern as RadioTestVisual (reference component).
@@ -205,28 +207,36 @@ public class FontTestVisual {
     }
 
     @Test
-    public void font_bold_unicode_chinese() {
+    public void font_bold_unicode_chinese_missingGlyphFallback() {
+        // CJK is NOT covered by Font_bold_unicode.ttf (Latin+Cyrillic only).
+        // Captures the expected missing-glyph / system-font fallback on-device.
         Typeface font = Font.getBold(context, "你好");
         TextView view = createFontView("你好世界！这是一个测试。", font, 48);
         captureRoboImage(view, getScreenshotPath(), new RoborazziOptions());
     }
 
     @Test
-    public void font_bold_unicode_japanese() {
+    public void font_bold_unicode_japanese_missingGlyphFallback() {
+        // Hiragana/CJK is NOT covered by Font_bold_unicode.ttf (Latin+Cyrillic only).
+        // Captures the expected missing-glyph / system-font fallback on-device.
         Typeface font = Font.getBold(context, "こんにちは");
         TextView view = createFontView("こんにちは世界！これはテストです。", font, 48);
         captureRoboImage(view, getScreenshotPath(), new RoborazziOptions());
     }
 
     @Test
-    public void font_bold_unicode_arabic() {
+    public void font_bold_unicode_arabic_missingGlyphFallback() {
+        // Arabic is NOT covered by Font_bold_unicode.ttf (Latin+Cyrillic only).
+        // Captures the expected missing-glyph / system-font fallback on-device.
         Typeface font = Font.getBold(context, "مرحبا");
         TextView view = createFontView("مرحبا بالعالم! هذا اختبار.", font, 48);
         captureRoboImage(view, getScreenshotPath(), new RoborazziOptions());
     }
 
     @Test
-    public void font_bold_unicode_emoji() {
+    public void font_bold_unicode_emoji_missingGlyphFallback() {
+        // Emoji is NOT covered by Font_bold_unicode.ttf (Latin+Cyrillic only).
+        // Captures the expected missing-glyph / system-font fallback on-device.
         Typeface font = Font.getBold(context, "👋");
         TextView view = createFontView("Hello 👋 World 🌍 Test 🎉", font, 48);
         captureRoboImage(view, getScreenshotPath(), new RoborazziOptions());
