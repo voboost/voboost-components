@@ -155,6 +155,8 @@ internal class ScreenReconciler(
 
     private var tabListener: ru.voboost.components.tabs.Tabs.OnValueChangeListener? = null
     private var liftListener: ru.voboost.components.screen.Screen.OnScreenLiftListener? = null
+    private val selectedPanelCallback = LatestHolder<(String) -> Unit>({})
+    private val screenLiftCallback = LatestHolder<((Int) -> Unit)?>(null)
 
     /**
      * Applies [selectedPanelKey] and [description] to the native [screen]. Assumes [description]
@@ -170,6 +172,8 @@ internal class ScreenReconciler(
         theme: Theme,
         language: Language,
     ) {
+        selectedPanelCallback.set(onSelectedPanelChange)
+        screenLiftCallback.set(onScreenLift)
         val context = screen.context
         val tabs = screen.tabs ?: tabsFactory(context).also { screen.setTabs(it) }
 
@@ -184,7 +188,7 @@ internal class ScreenReconciler(
         if (tabListener == null) {
             tabListener =
                 ru.voboost.components.tabs.Tabs.OnValueChangeListener { value ->
-                    onSelectedPanelChange(value)
+                    selectedPanelCallback.get().invoke(value)
                 }
         }
         tabs.setOnValueChangeListener(tabListener)
@@ -205,7 +209,7 @@ internal class ScreenReconciler(
             if (liftListener == null) {
                 liftListener =
                     ru.voboost.components.screen.Screen.OnScreenLiftListener { state ->
-                        onScreenLift(state)
+                        screenLiftCallback.get()?.invoke(state)
                     }
             }
             screen.setOnScreenLiftListener(liftListener)
@@ -218,8 +222,10 @@ internal class ScreenReconciler(
     fun release(screen: ru.voboost.components.screen.Screen) {
         screen.tabs?.setOnValueChangeListener(null)
         tabListener = null
+        selectedPanelCallback.set({})
         screen.setOnScreenLiftListener(null)
         liftListener = null
+        screenLiftCallback.set(null)
         for ((_, panel) in panelHandles) {
             releasePanelSections(panel)
         }

@@ -123,8 +123,6 @@ fun Screen(
     onViewCreated: ((Screen) -> Unit)? = null,
     content: ScreenContentScope.() -> Unit,
 ) {
-    val currentOnSelectedPanelChange = rememberUpdatedState(onSelectedPanelChange)
-    val currentOnScreenLift = rememberUpdatedState(onScreenLift)
     val currentOnViewCreated = rememberUpdatedState(onViewCreated)
     val createdScreen = remember { arrayOfNulls<Screen>(1) }
     val reconciler =
@@ -159,9 +157,9 @@ fun Screen(
                 screen = screenView,
                 selectedPanelKey = selectedPanelKey,
                 description = description,
-                onSelectedPanelChange = { currentOnSelectedPanelChange.value(it) },
+                onSelectedPanelChange = onSelectedPanelChange,
                 screenLiftState = screenLiftState,
-                onScreenLift = { state -> currentOnScreenLift.value?.invoke(state) },
+                onScreenLift = onScreenLift,
                 theme = theme,
                 language = language,
             )

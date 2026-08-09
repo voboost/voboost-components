@@ -41,6 +41,59 @@ import ru.voboost.components.theme.Theme
 @Config(sdk = [33])
 class ScreenKeyedComposeReconcilerTestUnit {
     @Test
+    fun screenLevelCallbacksUseLatestLambdaAndNullPhysicallyClearsLiftListener() {
+        val activity = activity()
+        lateinit var screen: Screen
+        var firstPanelCalls = 0
+        var secondPanelCalls = 0
+        var firstLiftCalls = 0
+        var secondLiftCalls = 0
+        val panelCallback = mutableStateOf<(String) -> Unit>({ firstPanelCalls++ })
+        val liftCallback = mutableStateOf<((Int) -> Unit)?>({ firstLiftCalls++ })
+        val composeView =
+            ComposeView(activity).apply {
+                setContent {
+                    Screen(
+                        selectedPanelKey = "one",
+                        onSelectedPanelChange = panelCallback.value,
+                        theme = Theme.FREE_LIGHT,
+                        language = Language.EN,
+                        onScreenLift = liftCallback.value,
+                        onViewCreated = { screen = it },
+                    ) {
+                        panel(TabItem("one", mapOf("en" to "One"))) {
+                            section("s1", mapOf("en" to "One")) {}
+                        }
+                        panel(TabItem("two", mapOf("en" to "Two"))) {
+                            section("s2", mapOf("en" to "Two")) {}
+                        }
+                    }
+                }
+            }
+        activity.setContentView(composeView)
+        idleMainLooper()
+
+        val originalTabListener = readField(screen.tabs!!, "onValueChangeListener")
+        panelCallback.value = { secondPanelCalls++ }
+        liftCallback.value = { secondLiftCalls++ }
+        idleMainLooper()
+
+        assertSame(originalTabListener, readField(screen.tabs!!, "onValueChangeListener"))
+        screen.tabs!!.setSelectedValue("two", true)
+        screen.onScreenLift(Screen.SCREEN_LOWERED)
+        assertEquals(0, firstPanelCalls)
+        assertEquals(1, secondPanelCalls)
+        assertEquals(0, firstLiftCalls)
+        assertEquals(1, secondLiftCalls)
+
+        liftCallback.value = null
+        idleMainLooper()
+        assertNull(readField(screen, "onScreenLiftListener"))
+        screen.onScreenLift(Screen.SCREEN_RAISED)
+        assertEquals(1, secondLiftCalls)
+    }
+
+    @Test
     fun firstCompositionCreatesScreenPanelsSectionsAndLeaves() {
         val activity = activity()
         lateinit var screen: Screen
@@ -644,4 +697,13 @@ class ScreenKeyedComposeReconcilerTestUnit {
         parent: ViewGroup,
         index: Int,
     ): View = parent.getChildAt(index)
+
+    private fun readField(
+        target: Any,
+        name: String,
+    ): Any? {
+        val field = target.javaClass.getDeclaredField(name)
+        field.isAccessible = true
+        return field.get(target)
+    }
 }
