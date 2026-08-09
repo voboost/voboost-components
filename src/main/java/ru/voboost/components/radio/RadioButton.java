@@ -1,6 +1,7 @@
 package ru.voboost.components.radio;
 
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -30,7 +31,7 @@ public class RadioButton {
         }
 
         this.value = value;
-        this.label = new HashMap<>(label); // Defensive copy
+        this.label = Collections.unmodifiableMap(new LinkedHashMap<>(label));
     }
 
     /**
@@ -46,9 +47,12 @@ public class RadioButton {
             return text;
         }
 
-        // Fallback to first available label
-        String firstLabel = label.values().iterator().next();
-        return firstLabel != null ? firstLabel : value;
+        for (String fallback : label.values()) {
+            if (fallback != null) {
+                return fallback;
+            }
+        }
+        return value;
     }
 
     /**
@@ -66,7 +70,7 @@ public class RadioButton {
      * @return copy of the label map
      */
     public Map<String, String> getLabel() {
-        return new HashMap<>(label);
+        return new LinkedHashMap<>(label);
     }
 
     @Override

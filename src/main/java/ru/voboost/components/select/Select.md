@@ -86,6 +86,10 @@ section.addSelect(Theme.FREE_DARK, Language.EN, options, "auto") {
 - `setDescriptionAbove(Map<String,String>)` — description above the trigger
 - `setDescription(Map<String,String>)` — description to the right of the trigger
 
+These setters, their Builder counterparts, popup button maps, and `SelectOption` labels capture
+insertion-order snapshots. Resolution uses the exact language, then the first non-null captured
+value, then `""`; SelectOption never falls back to its internal value.
+
 ### Wheel mode and popup buttons
 
 - `setMode(Mode)` — `Mode.FLAT` (no curve, no fade) or `Mode.CURVED` (default; 3D curve + atmospheric fade)

@@ -1,6 +1,7 @@
 package ru.voboost.components.select;
 
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -39,25 +40,24 @@ public class SelectOption {
         }
 
         this.value = value;
-        this.label = new HashMap<>(label);
+        this.label = Collections.unmodifiableMap(new LinkedHashMap<>(label));
     }
 
     /**
      * Returns localized text for the specified language.
      */
     public String getText(String lang) {
-        if (lang == null) {
-            lang = label.keySet().iterator().next();
-        }
-
         String text = label.get(lang);
         if (text != null) {
             return text;
         }
 
-        // Fallback to first available label
-        String firstLabel = label.values().iterator().next();
-        return firstLabel != null ? firstLabel : value;
+        for (String fallback : label.values()) {
+            if (fallback != null) {
+                return fallback;
+            }
+        }
+        return "";
     }
 
     public String getValue() {
@@ -65,7 +65,7 @@ public class SelectOption {
     }
 
     public Map<String, String> getLabel() {
-        return new HashMap<>(label);
+        return new LinkedHashMap<>(label);
     }
 
     @Override

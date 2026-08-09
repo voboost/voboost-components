@@ -79,6 +79,10 @@ interface OnCheckedChangeListener {
 }
 ```
 
+`label` and `description` setters/Builder methods capture immutable insertion-order snapshots.
+Resolution uses the exact language, then the first non-null captured value, then `""`; later
+caller-map mutation cannot alter the label.
+
 ### Builder API
 
 `Checkbox.create(...)` returns a `Builder` for fluent construction. This is the Java entry

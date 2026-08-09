@@ -205,7 +205,9 @@ External via `Map<String, String>` — no shared i18n system:
 new RadioButton("value", Map.of("en", "English", "ru", "Русский"));
 ```
 
-Language set via `setLanguage(Language.EN)` / `language = Language.EN`. Fallback: first available label.
+Language is set via `setLanguage(Language.EN)` / `language = Language.EN`. Text setters, Builder
+methods, and `RadioButton` capture insertion-order snapshots. Resolution uses the exact language,
+then the first non-null captured label; caller-map and accessor-map mutation cannot alter it.
 
 ## Implementation Details
 

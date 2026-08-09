@@ -11,10 +11,13 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
 import ru.voboost.components.font.Font;
+import ru.voboost.components.i18n.I18nUtils;
 import ru.voboost.components.i18n.ILocalizable;
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.IThemable;
@@ -178,22 +181,23 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
 
     /** Sets the description text to the right (localized, multi-line). */
     public void setDescription(Map<String, String> description) {
-        if (Objects.equals(this.descData, description)) {
+        Map<String, String> snapshot = copyLocalizedMap(description);
+        if (Objects.equals(this.descData, snapshot)) {
             return;
         }
-        this.descData = description;
+        this.descData = snapshot;
         updateTexts();
     }
 
     /** Sets the title text above the button (localized). */
     public void setTitle(Map<String, String> title) {
-        this.titleData = title;
+        this.titleData = copyLocalizedMap(title);
         updateTexts();
     }
 
     /** Sets the description text above the button, below the title (localized). */
     public void setDescriptionAbove(Map<String, String> description) {
-        this.descAboveData = description;
+        this.descAboveData = copyLocalizedMap(description);
         updateTexts();
     }
 
@@ -302,17 +306,17 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
     }
 
     private void updateTexts() {
-        String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
+        Language resolutionLanguage = currentLanguage != null ? currentLanguage : Language.EN;
 
         if (titleData != null && !titleData.isEmpty()) {
-            titleView.setText(titleData.getOrDefault(langCode, titleData.values().iterator().next()));
+            titleView.setText(I18nUtils.getLocalizedString(titleData, resolutionLanguage, ""));
             titleView.setVisibility(VISIBLE);
         } else {
             titleView.setVisibility(GONE);
         }
 
         if (descAboveData != null && !descAboveData.isEmpty()) {
-            descAboveView.setText(descAboveData.getOrDefault(langCode, descAboveData.values().iterator().next()));
+            descAboveView.setText(I18nUtils.getLocalizedString(descAboveData, resolutionLanguage, ""));
             descAboveView.setVisibility(VISIBLE);
         } else {
             descAboveView.setVisibility(GONE);
@@ -326,11 +330,18 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
         rowParams.topMargin = (hasTitle && !hasDescAbove) ? 37 : 0;
 
         if (descData != null && !descData.isEmpty()) {
-            descView.setText(descData.getOrDefault(langCode, descData.values().iterator().next()));
+            descView.setText(I18nUtils.getLocalizedString(descData, resolutionLanguage, ""));
             descView.setVisibility(VISIBLE);
         } else {
             descView.setVisibility(GONE);
         }
+    }
+
+    @Nullable
+    private static Map<String, String> copyLocalizedMap(@Nullable Map<String, String> source) {
+        return source == null
+                ? null
+                : Collections.unmodifiableMap(new LinkedHashMap<>(source));
     }
 
     // ============================================================
@@ -378,19 +389,19 @@ public class Button extends LinearLayout implements IThemable, ILocalizable {
 
         @NonNull
         public Builder title(@Nullable Map<String, String> title) {
-            this.title = title;
+            this.title = copyLocalizedMap(title);
             return this;
         }
 
         @NonNull
         public Builder descriptionAbove(@Nullable Map<String, String> descriptionAbove) {
-            this.descriptionAbove = descriptionAbove;
+            this.descriptionAbove = copyLocalizedMap(descriptionAbove);
             return this;
         }
 
         @NonNull
         public Builder description(@Nullable Map<String, String> description) {
-            this.description = description;
+            this.description = copyLocalizedMap(description);
             return this;
         }
 

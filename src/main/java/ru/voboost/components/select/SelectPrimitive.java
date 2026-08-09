@@ -17,6 +17,7 @@ import android.view.View;
 
 import ru.voboost.components.font.Font;
 import ru.voboost.components.i18n.ILocalizable;
+import ru.voboost.components.i18n.I18nUtils;
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.IThemable;
 import ru.voboost.components.theme.Theme;
@@ -187,7 +188,7 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
                 ? new java.util.LinkedHashMap<>(text) : DEFAULT_CONFIRM_TEXT;
         if (!this.confirmText.equals(newText)) {
             dismissOpenPopup();
-            this.confirmText = newText;
+            this.confirmText = java.util.Collections.unmodifiableMap(newText);
         }
     }
 
@@ -196,7 +197,7 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
                 ? new java.util.LinkedHashMap<>(text) : DEFAULT_CANCEL_TEXT;
         if (!this.cancelText.equals(newText)) {
             dismissOpenPopup();
-            this.cancelText = newText;
+            this.cancelText = java.util.Collections.unmodifiableMap(newText);
         }
     }
 
@@ -204,8 +205,8 @@ class SelectPrimitive extends View implements IThemable, ILocalizable {
         if (text == null || text.isEmpty()) {
             return "";
         }
-        String lang = currentLanguage != null ? currentLanguage.getCode() : "en";
-        return text.getOrDefault(lang, text.values().iterator().next());
+        Language resolutionLanguage = currentLanguage != null ? currentLanguage : Language.EN;
+        return I18nUtils.getLocalizedString(text, resolutionLanguage, "");
     }
 
     private static Bitmap loadBitmap(String name) {

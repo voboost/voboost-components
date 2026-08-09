@@ -11,12 +11,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 import ru.voboost.components.font.Font;
+import ru.voboost.components.i18n.I18nUtils;
 import ru.voboost.components.i18n.ILocalizable;
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.IThemable;
@@ -146,19 +149,19 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
 
     /** Sets the title text (localized). */
     public void setTitle(Map<String, String> title) {
-        this.title = title;
+        this.title = copyLocalizedMap(title);
         updateTexts();
     }
 
     /** Sets the description text above the radio (localized). */
     public void setDescriptionAbove(Map<String, String> text) {
-        this.descriptionAbove = text;
+        this.descriptionAbove = copyLocalizedMap(text);
         updateTexts();
     }
 
     /** Sets the description text below the radio control (localized). */
     public void setDescription(Map<String, String> text) {
-        this.description = text;
+        this.description = copyLocalizedMap(text);
         updateTexts();
     }
 
@@ -289,14 +292,14 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
     }
 
     private void updateTexts() {
-        String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
+        Language resolutionLanguage = currentLanguage != null ? currentLanguage : Language.EN;
 
         // A title is present only when it resolves to a non-empty string. This
         // single predicate drives BOTH the title View visibility and the gap
         // below it, so an empty-string (or empty-map) title behaves exactly
         // like a null title: hidden View, no vertical gap.
         String resolvedTitle = (title != null && !title.isEmpty())
-                ? title.getOrDefault(langCode, title.values().iterator().next())
+                ? I18nUtils.getLocalizedString(title, resolutionLanguage, "")
                 : null;
         boolean hasTitle = resolvedTitle != null && !resolvedTitle.isEmpty();
         if (hasTitle) {
@@ -308,7 +311,8 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
 
         boolean hasDescAbove = descriptionAbove != null && !descriptionAbove.isEmpty();
         if (hasDescAbove) {
-            descAboveView.setText(descriptionAbove.getOrDefault(langCode, descriptionAbove.values().iterator().next()));
+            descAboveView.setText(
+                    I18nUtils.getLocalizedString(descriptionAbove, resolutionLanguage, ""));
             descAboveView.setVisibility(VISIBLE);
         } else {
             descAboveView.setVisibility(GONE);
@@ -325,11 +329,19 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
         }
 
         if (description != null && !description.isEmpty()) {
-            descBelowView.setText(description.getOrDefault(langCode, description.values().iterator().next()));
+            descBelowView.setText(
+                    I18nUtils.getLocalizedString(description, resolutionLanguage, ""));
             descBelowView.setVisibility(VISIBLE);
         } else {
             descBelowView.setVisibility(GONE);
         }
+    }
+
+    @Nullable
+    private static Map<String, String> copyLocalizedMap(@Nullable Map<String, String> source) {
+        return source == null
+                ? null
+                : Collections.unmodifiableMap(new LinkedHashMap<>(source));
     }
 
     // ============================================================
@@ -374,19 +386,19 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
 
         @NonNull
         public Builder title(@Nullable Map<String, String> title) {
-            this.title = title;
+            this.title = copyLocalizedMap(title);
             return this;
         }
 
         @NonNull
         public Builder descriptionAbove(@Nullable Map<String, String> descriptionAbove) {
-            this.descriptionAbove = descriptionAbove;
+            this.descriptionAbove = copyLocalizedMap(descriptionAbove);
             return this;
         }
 
         @NonNull
         public Builder description(@Nullable Map<String, String> description) {
-            this.description = description;
+            this.description = copyLocalizedMap(description);
             return this;
         }
 

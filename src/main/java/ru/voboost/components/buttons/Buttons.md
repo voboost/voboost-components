@@ -120,6 +120,10 @@ interface OnValueChangeListener {
 }
 ```
 
+Localized setters and Builder methods capture immutable insertion-order snapshots. Resolution uses
+the exact language, then the first non-null captured value, then `""`; later caller-map mutation
+does not affect the view.
+
 ### Builder API
 
 Fluent builder for constructing a fully-configured `Buttons` view. This is the Java entry

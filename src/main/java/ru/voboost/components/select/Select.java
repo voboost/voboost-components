@@ -1,5 +1,7 @@
 package ru.voboost.components.select;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import ru.voboost.components.font.Font;
+import ru.voboost.components.i18n.I18nUtils;
 import ru.voboost.components.i18n.ILocalizable;
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.IThemable;
@@ -152,19 +155,19 @@ public class Select extends LinearLayout implements IThemable, ILocalizable {
 
     /** Sets the title text (localized). */
     public void setTitle(Map<String, String> title) {
-        this.title = title;
+        this.title = copyLocalizedMap(title);
         updateTexts();
     }
 
     /** Sets the description text above the trigger (localized). */
     public void setDescriptionAbove(Map<String, String> text) {
-        this.descriptionAbove = text;
+        this.descriptionAbove = copyLocalizedMap(text);
         updateTexts();
     }
 
     /** Sets the description text to the right of the trigger (localized). */
     public void setDescription(Map<String, String> text) {
-        this.description = text;
+        this.description = copyLocalizedMap(text);
         updateTexts();
     }
 
@@ -259,17 +262,18 @@ public class Select extends LinearLayout implements IThemable, ILocalizable {
     }
 
     private void updateTexts() {
-        String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
+        Language resolutionLanguage = currentLanguage != null ? currentLanguage : Language.EN;
 
         if (title != null && !title.isEmpty()) {
-            titleView.setText(title.getOrDefault(langCode, title.values().iterator().next()));
+            titleView.setText(I18nUtils.getLocalizedString(title, resolutionLanguage, ""));
             titleView.setVisibility(VISIBLE);
         } else {
             titleView.setVisibility(GONE);
         }
 
         if (descriptionAbove != null && !descriptionAbove.isEmpty()) {
-            descAboveView.setText(descriptionAbove.getOrDefault(langCode, descriptionAbove.values().iterator().next()));
+            descAboveView.setText(
+                    I18nUtils.getLocalizedString(descriptionAbove, resolutionLanguage, ""));
             descAboveView.setVisibility(VISIBLE);
         } else {
             descAboveView.setVisibility(GONE);
@@ -283,11 +287,19 @@ public class Select extends LinearLayout implements IThemable, ILocalizable {
         rowParams.topMargin = (hasTitle && !hasDescAbove) ? 37 : 0;
 
         if (description != null && !description.isEmpty()) {
-            descRightView.setText(description.getOrDefault(langCode, description.values().iterator().next()));
+            descRightView.setText(
+                    I18nUtils.getLocalizedString(description, resolutionLanguage, ""));
             descRightView.setVisibility(VISIBLE);
         } else {
             descRightView.setVisibility(GONE);
         }
+    }
+
+    @Nullable
+    private static Map<String, String> copyLocalizedMap(@Nullable Map<String, String> source) {
+        return source == null
+                ? null
+                : Collections.unmodifiableMap(new LinkedHashMap<>(source));
     }
 
     // ============================================================
@@ -333,19 +345,19 @@ public class Select extends LinearLayout implements IThemable, ILocalizable {
 
         @NonNull
         public Builder title(@Nullable Map<String, String> title) {
-            this.title = title;
+            this.title = copyLocalizedMap(title);
             return this;
         }
 
         @NonNull
         public Builder descriptionAbove(@Nullable Map<String, String> descriptionAbove) {
-            this.descriptionAbove = descriptionAbove;
+            this.descriptionAbove = copyLocalizedMap(descriptionAbove);
             return this;
         }
 
         @NonNull
         public Builder description(@Nullable Map<String, String> description) {
-            this.description = description;
+            this.description = copyLocalizedMap(description);
             return this;
         }
 
@@ -401,13 +413,13 @@ public class Select extends LinearLayout implements IThemable, ILocalizable {
 
         @NonNull
         public Builder confirmText(@Nullable Map<String, String> text) {
-            this.confirmText = text;
+            this.confirmText = copyLocalizedMap(text);
             return this;
         }
 
         @NonNull
         public Builder cancelText(@Nullable Map<String, String> text) {
-            this.cancelText = text;
+            this.cancelText = copyLocalizedMap(text);
             return this;
         }
 

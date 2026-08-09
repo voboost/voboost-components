@@ -10,9 +10,12 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ru.voboost.components.font.Font;
+import ru.voboost.components.i18n.I18nUtils;
 import ru.voboost.components.i18n.ILocalizable;
 import ru.voboost.components.i18n.Language;
 import ru.voboost.components.theme.IThemable;
@@ -161,14 +164,14 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
     /** Sets the label text (localized). */
     public void setLabel(Map<String, String> label) {
-        this.labelData = label;
+        this.labelData = copyLocalizedMap(label);
         updateTexts();
         updateLabelTypeface();
     }
 
     /** Sets the description text below (localized). */
     public void setDescription(Map<String, String> description) {
-        this.descData = description;
+        this.descData = copyLocalizedMap(description);
         updateTexts();
     }
 
@@ -351,23 +354,30 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
     }
 
     private void updateTexts() {
-        String langCode = currentLanguage != null ? currentLanguage.getCode() : "en";
+        Language resolutionLanguage = currentLanguage != null ? currentLanguage : Language.EN;
 
         if (labelData != null && !labelData.isEmpty()) {
-            labelView.setText(labelData.getOrDefault(langCode, labelData.values().iterator().next()));
+            labelView.setText(I18nUtils.getLocalizedString(labelData, resolutionLanguage, ""));
             labelView.setVisibility(VISIBLE);
         } else {
             labelView.setVisibility(GONE);
         }
 
         if (descData != null && !descData.isEmpty()) {
-            descView.setText(descData.getOrDefault(langCode, descData.values().iterator().next()));
+            descView.setText(I18nUtils.getLocalizedString(descData, resolutionLanguage, ""));
             descView.setVisibility(VISIBLE);
             // No padding - padding is managed by parent Section
         } else {
             descView.setVisibility(GONE);
             // No padding - padding is managed by parent Section
         }
+    }
+
+    @Nullable
+    private static Map<String, String> copyLocalizedMap(@Nullable Map<String, String> source) {
+        return source == null
+                ? null
+                : Collections.unmodifiableMap(new LinkedHashMap<>(source));
     }
 
     // ============================================================
@@ -405,13 +415,13 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
         @NonNull
         public Builder label(@Nullable Map<String, String> label) {
-            this.label = label;
+            this.label = copyLocalizedMap(label);
             return this;
         }
 
         @NonNull
         public Builder description(@Nullable Map<String, String> description) {
-            this.description = description;
+            this.description = copyLocalizedMap(description);
             return this;
         }
 

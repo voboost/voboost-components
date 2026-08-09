@@ -203,7 +203,10 @@ RadioButton copy(String value, Map<String, String> label)
 new RadioButton("value", Map.of("en", "English", "ru", "Русский"));
 ```
 
-Язык задаётся через `setLanguage(Language.EN)` / `language = Language.EN`. Fallback: первая доступная метка.
+Язык задаётся через `setLanguage(Language.EN)` / `language = Language.EN`. Текстовые setters,
+методы Builder и `RadioButton` сохраняют снимки в порядке вставки. Разрешение использует точный
+язык, затем первую ненулевую сохранённую метку; изменения исходной или возвращённой Map на неё не
+влияют.
 
 ## Детали реализации
 

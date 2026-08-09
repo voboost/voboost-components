@@ -86,6 +86,10 @@ section.addSelect(Theme.FREE_DARK, Language.EN, options, "auto") {
 - `setDescriptionAbove(Map<String,String>)` — описание над триггером
 - `setDescription(Map<String,String>)` — описание справа от триггера
 
+Эти setters, соответствующие методы Builder, Map кнопок popup и метки `SelectOption` сохраняют
+снимки в порядке вставки. Разрешение использует точный язык, затем первое ненулевое сохранённое
+значение, затем `""`; SelectOption никогда не подставляет внутренний value.
+
 ### Режим колеса и кнопки всплывающего окна
 
 - `setMode(Mode)` — `Mode.FLAT` (без кривизны, без затухания) или `Mode.CURVED` (по умолчанию; 3D-кривая + атмосферное затухание)

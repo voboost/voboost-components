@@ -19,6 +19,7 @@ import org.robolectric.annotation.Config;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -162,6 +163,23 @@ public class SelectTestUnit {
         select.setCancelText(Map.of("en", "Close"));
         select.setConfirmText(null);
         select.setCancelText(null);
+    }
+
+    @Test
+    public void popupButtonTextSnapshotsInputAndSkipsNullFallback() throws Exception {
+        SelectPrimitive primitive = new SelectPrimitive(context);
+        primitive.setLanguage(Language.EN);
+        LinkedHashMap<String, String> source = new LinkedHashMap<>();
+        source.put("de", null);
+        source.put("ru", "Captured");
+        primitive.setConfirmText(source);
+
+        source.put("ru", "Mutated");
+        Method resolveText = SelectPrimitive.class.getDeclaredMethod("resolveText", Map.class);
+        resolveText.setAccessible(true);
+        Map<String, String> captured = getField(primitive, "confirmText", Map.class);
+
+        assertEquals("Captured", resolveText.invoke(primitive, captured));
     }
 
     @Test

@@ -115,6 +115,10 @@ boolean isEnabled()
 void setOnClickListener(android.view.View.OnClickListener listener)
 ```
 
+Localized setters and their Builder counterparts capture immutable insertion-order snapshots.
+Resolution uses the exact language, then the first non-null captured value, then `""`; later
+mutation of the caller's map cannot change the rendered text.
+
 ### Compose Wrapper
 
 ```kotlin
