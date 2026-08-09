@@ -3,6 +3,25 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+abstract class DemoPixelVerifyTask : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.InputDirectory
+    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    abstract val screenshotsDir: org.gradle.api.file.DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun verifyReports() {
+        val reports = screenshotsDir.get().asFile.listFiles { _, name -> name.endsWith(".txt") } ?: emptyArray()
+        val regressions = reports.filter { report ->
+            report.readText().contains("FAIL: Match got WORSE!")
+        }
+        if (regressions.isNotEmpty()) {
+            throw org.gradle.api.GradleException(
+                "Pixel regressions recorded in:\n  ${regressions.joinToString("\n  ") { it.name }}",
+            )
+        }
+    }
+}
+
 android {
     namespace = "ru.voboost.components.demo.pixel"
     compileSdk = 34
@@ -147,8 +166,11 @@ tasks.withType<Test>().configureEach {
     outputs.upToDateWhen { false }
 }
 
+val pixelScreenshotsDir =
+    layout.projectDirectory.dir("java/ru/voboost/components/demo/pixel/MainActivity.screenshots")
+
 roborazzi {
-    outputDir = file("java/ru/voboost/components/demo/pixel/MainActivity.screenshots")
+    outputDir = pixelScreenshotsDir.asFile
 }
 
 // Custom clear task that ONLY deletes generated files (_2actual, _3diff, _4magenta)
@@ -157,7 +179,7 @@ tasks.register("demoPixelClearRoborazzi") {
     group = "verification"
     description = "Clear only generated roborazzi files, preserving _1original.png references"
     doFirst {
-        val screenshotsDir = file("java/ru/voboost/components/demo/pixel/MainActivity.screenshots")
+        val screenshotsDir = pixelScreenshotsDir.asFile
         if (screenshotsDir.exists()) {
             val deleted = screenshotsDir.listFiles { _, name ->
                 name.endsWith("_2actual.png") ||
@@ -177,23 +199,9 @@ tasks.register("demoPixelSave") {
     dependsOn("testReleaseUnitTest")
 }
 
-tasks.register("demoPixelVerify") {
+tasks.register<DemoPixelVerifyTask>("demoPixelVerify") {
     group = "demo"
-    description = "Run Pixel demo tests and validate (runs save first, then checks reports)"
+    description = "Run Pixel demo tests and reject baseline regressions recorded in reports"
     dependsOn("demoPixelSave")
-    doLast {
-        val screenshotsDir = file("java/ru/voboost/components/demo/pixel/MainActivity.screenshots")
-        val reports = screenshotsDir.listFiles { _, name -> name.endsWith(".txt") } ?: emptyArray()
-        val failed = reports.mapNotNull { report ->
-            val content = report.readText()
-            val matchRegex = """(\d+\.\d+)%\s+match""".toRegex()
-            val match = matchRegex.find(content)?.groupValues?.get(1)?.toDoubleOrNull()
-            if (match == null || match < 95.0) {
-                "${report.name}: ${match?.let { "$it% match" } ?: "no match data"}"
-            } else null
-        }
-        if (failed.isNotEmpty()) {
-            throw GradleException("Tests failed:\n  ${failed.joinToString("\n  ")}")
-        }
-    }
+    screenshotsDir.set(pixelScreenshotsDir)
 }

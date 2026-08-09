@@ -52,7 +52,8 @@ when its match percentage is unchanged or improved from the recorded baseline
 (`expected-diff.json`), and fails only when the match percentage drops below the
 baseline. There is NO absolute percentage threshold; the absolute match value
 reflects known Robolectric-vs-hardware rendering differences and is acceptable at
-any stable level.
+any stable level. Both `:demo-pixel:test` and the `demoPixelVerify` convenience
+task SHALL enforce this same rule.
 
 #### Scenario: Regression-only pass rule
 
@@ -66,6 +67,17 @@ any stable level.
   (`FAIL: Match got WORSE!`), so a stable sub-95% value (e.g. the
   `section-info-short-01-free-dark` report at `94.52%`) passes because it is
   unchanged, not because it clears a percentage bar
+
+#### Scenario: Convenience verification accepts stable sub-95 result
+
+- **WHEN** `:demo-pixel:demoPixelVerify` reads a report whose match is below 95%
+  but unchanged from or improved over its recorded baseline
+- **THEN** the task passes that report
+
+#### Scenario: Convenience verification rejects recorded regression
+
+- **WHEN** a report records `FAIL: Match got WORSE!`
+- **THEN** `:demo-pixel:demoPixelVerify` fails and names the regressed report
 
 #### Scenario: Original reference images are immutable
 
