@@ -34,7 +34,9 @@ Layer 1 — Java        Component.java          Component.create(...).build()
   reactive Compose apps. Lives as `Component.compose.kt`.
 
 All layers share one Java core; they do not fork it. Each component is
-self-contained — no shared base class, no theme singleton, no shared utils.
+self-contained — there is no shared base implementation or global theme/language store. Thin
+shared contracts and stateless utilities (`IThemable`, `ILocalizable`, `Theme`, `Language`,
+`Font`, `I18nUtils`) keep cross-component behavior consistent.
 
 See [docs/architecture-decisions.md](docs/architecture-decisions.md) for the
 rationale behind key architectural choices.

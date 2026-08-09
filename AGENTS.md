@@ -8,7 +8,7 @@ Inherits ../voboost-codestyle/AGENTS.md
 - **Emulator launch command**: `~/Library/Android/sdk/emulator/emulator -avd free`
 
 - **NEVER modify `_1original.png` screenshots** — These are reference images from real vehicle hardware. They must never be changed. Only update `_2actual.png` by re-running tests `./gradlew :demo-pixel:test`
-- **ALWAYS run `./gradlew :demo-pixel:test` after ANY changes** — This runs ALL visual tests and ensures no regressions. Don't rely on running individual tests. To rerun a single class use `./gradlew :demo-pixel:testDebugUnitTest --rerun-tasks --tests "ru.voboost.components.demo.pixel.<TestClassName>"`.
+- **ALWAYS run `./gradlew :demo-pixel:test` after ANY changes** — This runs ALL visual tests and ensures no regressions. Don't rely on running individual tests. To diagnose one class before the mandatory full run, use `./gradlew :demo-pixel:testReleaseUnitTest --rerun-tasks --tests "ru.voboost.components.demo.pixel.<TestClassName>"` (the debug variant is disabled).
 
 ## Project Context
 
@@ -23,7 +23,8 @@ This is an **automotive UI component library** for a specific vehicle system wit
 Components must replicate the vehicle's native settings UI to feel "at home" in the system.
 
 ## Build Versions
-- Java: **11 only**
+- Build JDK: **17** (Gradle/AGP runtime)
+- Java source/bytecode target: **11**
 - AGP: **8.2.2 only**
 - minSdk/targetSdk: **28 only** (Android 9/11 vehicle fleet)
 - compileSdk: **34** (compile-time AndroidX requirement, not a runtime target)
@@ -33,7 +34,7 @@ Components must replicate the vehicle's native settings UI to feel "at home" in 
 - ALL hex colors **lowercase**
 
 ## Architecture
-- Each component is **self-contained** — no shared Component.kt, i18n, theme, or utils
+- Each component is **self-contained** — no shared base implementation or global theme/language store. Shared contracts and stateless utilities (`IThemable`, `ILocalizable`, `Theme`, `Language`, `Font`, `I18nUtils`) are intentional.
 - Strings via `Map<String, String>`, theme as parameter
 - **Java Custom View** = core (logic, rendering, animations)
 - **Kotlin wrapper** = AndroidView integration only
