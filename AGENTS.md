@@ -1,6 +1,7 @@
 # Inheritance
 
 - Follow [common Voboost rules](../voboost-codestyle/AGENTS.md).
+- Use the [component glossary](openspec/GLOSSARY.ru.md) for repository-specific semantics.
 - See [README.md](README.md) and the [reference component](src/main/java/ru/voboost/components/radio/Radio.md).
 
 # Product Boundary
