@@ -243,6 +243,27 @@ public class CheckboxTestUnit {
         assertEquals(2, callbacks[0]);
     }
 
+    @Test
+    public void testRepeatedAnimatedValueKeepsSelectionWithoutExtraCallback() {
+        final int[] callbacks = {0};
+        checkbox.setOnCheckedChangeListener(checked -> {
+            assertTrue(checked);
+            callbacks[0]++;
+        });
+
+        assertTrue(checkbox.performClick());
+        assertTrue(checkbox.isChecked());
+        assertEquals(1, callbacks[0]);
+
+        // Reapplying the selected value must not emit another change callback.
+        checkbox.setCheckedAnimated(true);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        assertTrue(checkbox.isChecked());
+        assertEquals(1, callbacks[0]);
+    }
+
     private static void dispatch(View view, int action, float x, float y) {
         MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
         view.dispatchTouchEvent(event);
