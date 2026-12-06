@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -114,6 +115,7 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
         // CheckboxPrimitive (canvas toggle switch)
         primitive = new CheckboxPrimitive(ctx);
+        primitive.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         LayoutParams cbParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         cbParams.leftMargin = CheckboxTextDimensions.CHECKBOX_MARGIN_START_PX;
         cbParams.topMargin = CheckboxTextDimensions.CHECKBOX_MARGIN_TOP_PX;
@@ -129,6 +131,7 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
         // Label
         labelView = new TextView(ctx);
+        labelView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         labelView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, CheckboxTextDimensions.LABEL_TEXT_SIZE_PX);
         labelView.setTypeface(typeface);
         labelView.setVisibility(GONE);
@@ -148,6 +151,7 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
 
         // Click on entire row toggles checkbox
         setClickable(true);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     @Override
@@ -158,6 +162,16 @@ public class Checkbox extends LinearLayout implements IThemable, ILocalizable {
         }
         super.performClick();
         return primitive.performClick();
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName("android.widget.CheckBox");
+        info.setCheckable(true);
+        info.setChecked(isChecked());
+        info.setEnabled(isEnabled());
+        info.setText(labelView.getText());
     }
 
     // --- Public API ---
