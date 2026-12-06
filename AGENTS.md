@@ -2,7 +2,7 @@
 
 - Follow [common Voboost rules](../voboost-codestyle/AGENTS.md).
 - Use the [component glossary](openspec/GLOSSARY.ru.md) for repository-specific semantics.
-- See [README.md](README.md) and the [reference component](src/main/java/ru/voboost/components/radio/Radio.md).
+- See [README.md](README.md) and the [reference component](../voboost/docs-dev/component-radio.md).
 
 # Product Boundary
 
@@ -40,5 +40,5 @@
 
 # Documentation Contract
 
-- `openspec/specs/<component>/spec.md` is the component contract; `<Component>.md` and `<Component>.ru.md` are usage documentation.
+- `openspec/specs/<component>/spec.md` is the component contract; paired usage guides live in `../voboost/docs-dev/component-<name>.md` and `component-<name>.ru.md`. Source, tests and fixtures remain here.
 - Update the spec first, then code, tests, and both usage documents.

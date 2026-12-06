@@ -1,6 +1,6 @@
 # Словарь voboost-components
 
-Этот проектный словарь [наследует общий словарь Voboost](../../voboost-codestyle/GLOSSARY.ru.md)
+Этот проектный словарь [наследует общий словарь Voboost](../../voboost/GLOSSARY.ru.md)
 и уточняет только семантику `voboost-components`. Точные имена API, файлов,
 задач Gradle, форматов, полей и значений сохраняются без перевода.
 
@@ -61,8 +61,8 @@
   identity native listener и направляет событие в latest callback; nullable
   callback физически очищает native listener slot и при восстановлении ставит
   тот же remembered adapter.
-- **BEM-colocation.** Реализация, usage docs и проверки одного компонента живут
-  рядом: `<Component>.test/` содержит `*TestUnit` и `*TestVisual`, а
+- **BEM-colocation.** Реализация и проверки одного компонента живут
+  рядом; общие EN/RU usage guides находятся в `voboost/docs-dev`. `<Component>.test/` содержит `*TestUnit` и `*TestVisual`, а
   `<Component>.screenshots/` — его визуальные материалы. Это структура
   владения файлами; она не создаёт отдельный runtime-слой и не переносит тесты в
   `src/test/java`.
