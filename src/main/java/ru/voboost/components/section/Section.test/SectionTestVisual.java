@@ -538,27 +538,29 @@ public class SectionTestVisual {
         captureRoboImage(section, getScreenshotName(), new RoborazziOptions());
     }
 
-    /**
-     * Test Section with all theme combinations for very short title.
-     */
     @Test
-    public void section_shortTitleAllThemes() {
-        Map<String, String> title = new HashMap<>();
-        title.put("en", "OK");
-        title.put("ru", "ОК");
+    public void section_twoCharacterTitleFreeLight() {
+        captureTwoCharacterTitle(Theme.FREE_LIGHT);
+    }
 
-        // Test all 4 theme variants
-        Section section1 = createSection(Theme.FREE_LIGHT, Language.EN, title);
-        captureRoboImage(section1, getScreenshotName() + "_free_light", new RoborazziOptions());
+    @Test
+    public void section_twoCharacterTitleFreeDark() {
+        captureTwoCharacterTitle(Theme.FREE_DARK);
+    }
 
-        Section section2 = createSection(Theme.FREE_DARK, Language.EN, title);
-        captureRoboImage(section2, getScreenshotName() + "_free_dark", new RoborazziOptions());
+    @Test
+    public void section_twoCharacterTitleDreamerLight() {
+        captureTwoCharacterTitle(Theme.DREAMER_LIGHT);
+    }
 
-        Section section3 = createSection(Theme.DREAMER_LIGHT, Language.EN, title);
-        captureRoboImage(section3, getScreenshotName() + "_dreamer_light", new RoborazziOptions());
+    @Test
+    public void section_twoCharacterTitleDreamerDark() {
+        captureTwoCharacterTitle(Theme.DREAMER_DARK);
+    }
 
-        Section section4 = createSection(Theme.DREAMER_DARK, Language.EN, title);
-        captureRoboImage(section4, getScreenshotName() + "_dreamer_dark", new RoborazziOptions());
+    private void captureTwoCharacterTitle(Theme theme) {
+        Section section = createSection(theme, Language.EN, Map.of("en", "OK", "ru", "ОК"));
+        captureRoboImage(section, getScreenshotName(), new RoborazziOptions());
     }
 
     /**

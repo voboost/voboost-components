@@ -41,6 +41,16 @@ public class SectionPopupTestVisual {
         activity.setContentView(new FrameLayout(activity));
     }
 
+    private void captureOverlay(SectionPopup popup, String name) {
+        View overlay = popup.getOverlayView();
+        org.junit.Assert.assertNotNull("Visible section popup must have its own overlay", overlay);
+        overlay.measure(
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
+        overlay.layout(0, 0, 1920, 720);
+        captureRoboImage(overlay, SCREENSHOT_BASE_PATH + "/" + name + ".png", new RoborazziOptions());
+    }
+
     private void capturePopup(Theme theme, String name) {
         SectionPopup popup = new SectionPopup(activity);
         popup.setTheme(theme);
@@ -53,8 +63,7 @@ public class SectionPopupTestVisual {
         popup.setBlocks(java.util.Collections.singletonList(
                 new Section.PopupBlock(null, text)));
         popup.show();
-        View decor = activity.getWindow().getDecorView();
-        captureRoboImage(decor, SCREENSHOT_BASE_PATH + "/" + name + ".png", new RoborazziOptions());
+        captureOverlay(popup, name);
         popup.dismiss();
     }
 
@@ -91,8 +100,7 @@ public class SectionPopupTestVisual {
         popup.setBlocks(java.util.Collections.singletonList(
                 new Section.PopupBlock(null, text)));
         popup.show();
-        View decor = activity.getWindow().getDecorView();
-        captureRoboImage(decor, SCREENSHOT_BASE_PATH + "/popup_longTextScroll.png", new RoborazziOptions());
+        captureOverlay(popup, "popup_longTextScroll");
         popup.dismiss();
     }
 
@@ -120,8 +128,7 @@ public class SectionPopupTestVisual {
                 new Section.PopupBlock(block2Title, block2Text)
         ));
         popup.show();
-        View decor = activity.getWindow().getDecorView();
-        captureRoboImage(decor, SCREENSHOT_BASE_PATH + "/popup_multipleBlocks.png", new RoborazziOptions());
+        captureOverlay(popup, "popup_multipleBlocks");
         popup.dismiss();
     }
 }
