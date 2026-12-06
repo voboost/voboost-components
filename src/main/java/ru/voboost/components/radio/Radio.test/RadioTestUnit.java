@@ -544,6 +544,24 @@ public class RadioTestUnit {
                 0, ((android.widget.LinearLayout.LayoutParams) primitive.getLayoutParams()).topMargin);
     }
 
+    @Test
+    public void descriptionAboveGapRequiresVisibleTitle() {
+        radio.setDescriptionAbove(java.util.Collections.singletonMap("en", "Hint"));
+        View hint = radio.getChildAt(1);
+        assertEquals(RadioTextDimensions.DESCRIPTION_ABOVE_TO_PRIMITIVE_GAP_PX,
+                ((android.widget.LinearLayout.LayoutParams) hint.getLayoutParams()).bottomMargin);
+        assertEquals(0, ((android.widget.LinearLayout.LayoutParams) hint.getLayoutParams()).topMargin);
+        radio.setTitle(java.util.Collections.singletonMap("en", "Title"));
+        assertEquals(RadioTextDimensions.TITLE_TO_DESCRIPTION_GAP_PX,
+                ((android.widget.LinearLayout.LayoutParams) hint.getLayoutParams()).topMargin);
+        radio.setTitle(java.util.Collections.singletonMap("en", ""));
+        assertEquals(0, ((android.widget.LinearLayout.LayoutParams) hint.getLayoutParams()).topMargin);
+        radio.setTitle(null);
+        assertEquals(0, ((android.widget.LinearLayout.LayoutParams) hint.getLayoutParams()).topMargin);
+        assertEquals(RadioTextDimensions.DESCRIPTION_ABOVE_TO_PRIMITIVE_GAP_PX,
+                ((android.widget.LinearLayout.LayoutParams) hint.getLayoutParams()).bottomMargin);
+    }
+
     private static void tap(View view, float x, float y) {
         dispatch(view, MotionEvent.ACTION_DOWN, x, y);
         dispatch(view, MotionEvent.ACTION_UP, x, y);

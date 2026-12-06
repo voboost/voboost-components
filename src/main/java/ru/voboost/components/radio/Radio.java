@@ -309,6 +309,10 @@ public class Radio extends LinearLayout implements IThemable, ILocalizable {
             titleView.setVisibility(GONE);
         }
 
+        LayoutParams descAboveParams = (LayoutParams) descAboveView.getLayoutParams();
+        descAboveParams.topMargin = hasTitle ? RadioTextDimensions.TITLE_TO_DESCRIPTION_GAP_PX : 0;
+        descAboveView.setLayoutParams(descAboveParams);
+
         boolean hasDescAbove = descriptionAbove != null && !descriptionAbove.isEmpty();
         if (hasDescAbove) {
             descAboveView.setText(

@@ -134,3 +134,18 @@ replayed on recomposition.
 - **THEN** the corresponding text views are hidden on the same `Radio` instance
 
 # Gate: ./gradlew testUnit --tests "*RadioComposeNullableStateTestUnit"
+
+### Requirement: Description above follows visible title spacing
+
+The description above SHALL have the title gap only when a nonempty title is visible. Without a title, including an empty localized title, it SHALL start without a title gap. The gap below the description remains unchanged.
+
+#### Scenario: Description above without title
+
+- **WHEN** a description above is set without a visible title
+- **THEN** its top margin is zero; restoring a title restores the default title gap
+
+# Gate: radio-description-above-title-gap
+
+Command: `./gradlew testUnit --tests "ru.voboost.components.radio.RadioTestUnit.descriptionAboveGapRequiresVisibleTitle"`
+
+Gate contract: **Maps** Requirement `Description above follows visible title spacing` and Scenario `Description above without title`. **Preconditions** A description above is present and the localized title changes from absent to nonempty, empty and null. **Observable result** The hint top margin is zero without a visible title and the default title gap with a visible title; its lower gap remains the component default. **Evidence boundary** Host component geometry only; native OEM controls and physical device appearance are checked separately.
