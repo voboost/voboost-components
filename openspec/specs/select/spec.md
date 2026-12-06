@@ -7,6 +7,7 @@ self-contained, pixels) and implements `IThemable`/`ILocalizable` as a leaf that
 its primitive.
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Select` (`select/Select.java`) SHALL expose `setOptions(List<SelectOption>)` (null treated
@@ -22,7 +23,8 @@ default), and outer `setMargin(int,int,int,int)`. It implements the
 - **WHEN** `setSelectedValue("")` is called
 - **THEN** the current selection is left unchanged
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-public-java-api
+
 
 ### Requirement: Popup session state is immutable
 
@@ -45,7 +47,8 @@ and selection listener before a late Confirm can commit or call back.
 - **WHEN** options are replaced, reordered, or shortened while a popup is open
 - **THEN** the open popup is dismissed and it cannot commit a stale position
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-popup-session-state-is-immutable
+
 
 ### Requirement: Wheel confirmation and gestures settle deterministically
 
@@ -61,7 +64,8 @@ parent-interception suppression.
 - **WHEN** Confirm is tapped while the wheel is settling
 - **THEN** the nearest valid position is committed exactly once
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-wheel-confirmation-and-gestures-settle-deterministically
+
 
 ### Requirement: SelectOption data model
 
@@ -74,7 +78,8 @@ language is absent (it does not fall back to the value/key).
 - **WHEN** the active language has no entry in a `SelectOption`'s label map
 - **THEN** the first value in iteration order is rendered, never the raw value
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-selectoption-data-model
+
 
 ### Requirement: Mode FLAT vs CURVED (default CURVED)
 
@@ -88,7 +93,8 @@ the production flat wheel.
 - **WHEN** a `Select` is constructed without calling `setMode`
 - **THEN** its wheel renders in CURVED mode (3D rotation + atmospheric fade)
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-mode-flat-vs-curved-default-curved
+
 
 ### Requirement: Popup wheel disables cyclic, indicator, and curtain
 
@@ -105,7 +111,8 @@ color (larger font, bold, distinct color) only.
   scrolling alone does not commit
 - **AND** the wheel does not wrap past the first or last option
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-popup-wheel-disables-cyclic-indicator-and-curtain
+
 
 ### Requirement: Builder API
 
@@ -122,7 +129,8 @@ margins (`margin(...)` and the per-side variants), `onValueChange(OnValueChangeL
 - **THEN** the returned `Select` reports the supplied options, `getSelectedValue()` returns `"v1"`,
   the mode is FLAT, and the value-change listener is wired
 
-# Gate: ./gradlew testUnit --tests "*SelectTest*"
+# Unverified: select-builder-api
+
 
 ### Requirement: Trigger rendering and hardware layer
 
@@ -139,7 +147,8 @@ from `Select_arrow_*.png`) in `onDraw` and per `rendering` SHALL call
 - **WHEN** the trigger is tapped
 - **THEN** `SelectPopup` opens
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: select-trigger-rendering-and-hardware-layer
+
 
 ### Requirement: Compose wrapper uses a stable native listener
 
@@ -160,7 +169,8 @@ receives the next event
 - **WHEN** the wrapper recomposes multiple times
 - **THEN** the same native listener instance remains installed on the same `Select` View
 
-# Gate: ./gradlew testUnit --tests "*SelectComposeCallbackLifecycleTestUnit"
+# Unverified: select-compose-wrapper-uses-a-stable-native-listener
+
 
 ### Requirement: Compose wrapper exposes full Java API parity
 
@@ -181,4 +191,47 @@ applied unconditionally via `setMode`, mirroring the Java Builder.
 - **WHEN** the wrapper recomposes `title/descriptionAbove/description = A -> null`
 - **THEN** the corresponding text views are hidden on the same `Select` instance
 
-# Gate: ./gradlew testUnit --tests "*SelectComposeNullableStateTestUnit"
+# Unverified: select-compose-wrapper-exposes-full-java-api-parity
+
+
+## Unverified
+
+### Unverified: select-public-java-api
+
+Affects Requirement `Public Java API` and `Empty selectedValue ignored`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: select-popup-session-state-is-immutable
+
+Affects Requirement `Popup session state is immutable` and `Options reorder while a popup is open`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: select-wheel-confirmation-and-gestures-settle-deterministically
+
+Affects Requirement `Wheel confirmation and gestures settle deterministically` and `Confirm during a fling`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: select-selectoption-data-model
+
+Affects Requirement `SelectOption data model` and `Label fallback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: select-mode-flat-vs-curved-default-curved
+
+Affects Requirement `Mode FLAT vs CURVED (default CURVED)` and `Default mode is CURVED`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: select-popup-wheel-disables-cyclic-indicator-and-curtain
+
+Affects Requirement `Popup wheel disables cyclic, indicator, and curtain` and `Confirm commits, scroll does not`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: select-builder-api
+
+Affects Requirement `Builder API` and `Builder assembles a configured Select`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: select-trigger-rendering-and-hardware-layer
+
+Affects Requirement `Trigger rendering and hardware layer` and `Trigger renders with hardware layer and opens popup`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: select-compose-wrapper-uses-a-stable-native-listener
+
+Affects Requirement `Compose wrapper uses a stable native listener` and `latest callback reached without recreating the listener`, `listener identity is stable across recompositions`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: select-compose-wrapper-exposes-full-java-api-parity
+
+Affects Requirement `Compose wrapper exposes full Java API parity` and `mode switches the wheel rendering style`, `localized text clears on null`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

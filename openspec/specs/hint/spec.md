@@ -5,6 +5,7 @@ for inline hints. Implements `IThemable` and `ILocalizable` as a leaf and unique
 a null theme. There is no Compose wrapper (`Hint.kt`).
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Hint` (`hint/Hint.java`) SHALL extend `View` and expose the constructors `(Context)`,
@@ -22,7 +23,8 @@ a null theme. There is no Compose wrapper (`Hint.kt`).
 - **THEN** the keys are matched against `Language.getCode()` (e.g. `"en"`), not against
   `Language` enum values
 
-# Gate: ./gradlew testUnit --tests "*HintTest*"
+# Unverified: hint-public-java-api
+
 
 ### Requirement: Null theme tolerated (Hint is the exception)
 
@@ -35,7 +37,8 @@ a null theme. There is no Compose wrapper (`Hint.kt`).
 - **WHEN** `Hint.setTheme(null)` is called
 - **THEN** no exception is thrown and the text color resolves to `#801a1e28`
 
-# Gate: ./gradlew testUnit --tests "*HintTest*"
+# Unverified: hint-null-theme-tolerated-hint-is-the-exception
+
 
 ### Requirement: Text color by brightness only
 
@@ -49,7 +52,8 @@ themes (`FREE_LIGHT`, `DREAMER_LIGHT`) and null use `#801a1e28`.
 - **THEN** the text color depends only on the `-dark`/`-light` suffix, not on the Free vs
   Dreamer family
 
-# Gate: ./gradlew testUnit --tests "*HintTest*"
+# Unverified: hint-text-color-by-brightness-only
+
 
 ### Requirement: Word-aware line wrapping in onDraw/onMeasure
 
@@ -65,7 +69,8 @@ fixed vertical padding.
 - **WHEN** `setText` is called with an empty or null map
 - **THEN** `displayText` becomes `""` and the measured height is `0`
 
-# Gate: ./gradlew testUnit --tests "*HintTest*"
+# Unverified: hint-word-aware-line-wrapping-in-ondraw-onmeasure
+
 
 ### Requirement: Dimensions and no Compose wrapper
 
@@ -79,7 +84,8 @@ All sizes SHALL be pixel constants in `HintTheme`: `TEXT_SIZE_PX = 24`, `PADDING
 - **WHEN** `HintTheme.TEXT_SIZE_PX` is inspected
 - **THEN** it is `24px`, matching the description style used by Checkbox and Radio
 
-# Gate: ./gradlew testUnit --tests "*HintTest*"
+# Unverified: hint-dimensions-and-no-compose-wrapper
+
 
 ### Requirement: Localization resolution with fallback
 
@@ -97,4 +103,31 @@ After resolving, `setText`/`setLanguage` SHALL load
 - **WHEN** `setText` is called with an empty or null map
 - **THEN** the resolved text is `""`, the typeface is reloaded, and `invalidate()`/`requestLayout()` run
 
-# Gate: ./gradlew testUnit --tests "*HintTest*"
+# Unverified: hint-localization-resolution-with-fallback
+
+
+## Unverified
+
+### Unverified: hint-public-java-api
+
+Affects Requirement `Public Java API` and `setText takes string keys`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: hint-null-theme-tolerated-hint-is-the-exception
+
+Affects Requirement `Null theme tolerated (Hint is the exception)` and `Null theme resolves to light default`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: hint-text-color-by-brightness-only
+
+Affects Requirement `Text color by brightness only` and `Color picks by dark/light, not by family`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: hint-word-aware-line-wrapping-in-ondraw-onmeasure
+
+Affects Requirement `Word-aware line wrapping in onDraw/onMeasure` and `Empty map collapses the hint`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: hint-dimensions-and-no-compose-wrapper
+
+Affects Requirement `Dimensions and no Compose wrapper` and `Text size matches sibling descriptions`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: hint-localization-resolution-with-fallback
+
+Affects Requirement `Localization resolution with fallback` and `Missing language key falls back to first entry`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

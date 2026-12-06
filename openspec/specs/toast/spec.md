@@ -4,6 +4,7 @@ auto-dismiss timer, and an optional close button. Follows `component-contract` (
 Kotlin Compose wrapper, self-contained, pixels), implements `IThemable` as a leaf that owns
 its canvas, and is hosted by `Screen` (or used standalone).
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Toast` (`toast/Toast.java`) SHALL expose `setTheme(Theme)`/`getCurrentTheme()`,
@@ -22,7 +23,8 @@ Toast safe to draw before explicit theme configuration.
 - **WHEN** the close button is enabled and a touch lands within its `50px x 50px` area
 - **THEN** the toast dismisses; touches outside that area are ignored
 
-# Gate: ./gradlew testUnit --tests "*ToastTest*"
+# Unverified: toast-public-java-api
+
 
 ### Requirement: Host attachment and Compose event lifecycle
 
@@ -40,7 +42,8 @@ delivering a dismiss event.
 - **THEN** the old View is hidden, detached, and callback-free, and a new attached View is
   visible for the new event
 
-# Gate: ./gradlew testUnit --tests "*Toast*ComposeLifecycleTestUnit"
+# Unverified: toast-host-attachment-and-compose-event-lifecycle
+
 
 ### Requirement: Owner observation and teardown
 
@@ -59,7 +62,8 @@ the dismiss listener without delivering it.
   is destroyed
 - **THEN** Toast becomes hidden, its observer is removed, and no delayed callback remains
 
-# Gate: ./gradlew testUnit --tests "*ToastTest*"
+# Unverified: toast-owner-observation-and-teardown
+
 
 ### Requirement: Duration semantics
 
@@ -88,7 +92,8 @@ duration without scheduling work for the ending session.
 - **THEN** no auto-dismiss callback is scheduled, exit completion clears all session work,
   and a stale completion cannot hide a later show session
 
-# Gate: ./gradlew testUnit --tests "*ToastTest*"
+# Unverified: toast-duration-semantics
+
 
 ### Requirement: Slide + fade animation
 
@@ -103,7 +108,8 @@ from `-HEIGHT` to `0` while fading alpha `0` to `1`; exit reverses it. The slide
 - **THEN** the toast translates from `-HEIGHT` to `0` over 400ms and fades in over 100ms
   with a `DecelerateInterpolator`
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: toast-slide-fade-animation
+
 
 ### Requirement: Canvas rendering and text handling
 
@@ -117,7 +123,8 @@ for correct ASCII/Unicode font selection.
 - **WHEN** the content is longer than the available text width
 - **THEN** it is truncated with an ellipsis, reserving room for the close button when shown
 
-# Gate: ./gradlew testUnit --tests "*ToastTest*"
+# Unverified: toast-canvas-rendering-and-text-handling
+
 
 ### Requirement: Dimensions and Screen integration
 
@@ -132,7 +139,8 @@ centered at `TOP_OFFSET` from the top, ensure only one toast shows at a time, an
 - **WHEN** `screen.showToast(a, SHORT)` runs while another toast is showing
 - **THEN** the prior toast is dismissed before the new one is shown
 
-# Gate: ./gradlew testUnit --tests "*ToastTest*"
+# Unverified: toast-dimensions-and-screen-integration
+
 
 ### Requirement: Java Builder API
 
@@ -161,7 +169,8 @@ duration SHALL be rejected when `duration(long)` is called (before storage).
 - **THEN** the Toast duration equals `ToastAnimation.DURATION_SHORT` and
   `isShowCloseButton()` is false
 
-# Gate: ./gradlew testUnit --tests "*ToastBuilderTest*"
+# Unverified: toast-java-builder-api
+
 
 ### Requirement: Builder builds hidden, unattached Toasts and may repeat
 
@@ -177,4 +186,43 @@ Toast has separate consumer and internal-host dismissal listener slots: the Buil
 - **THEN** the returned Toast `isShowing()` is false, its visibility is `GONE`, and
   `getParent()` is null
 
-# Gate: ./gradlew testUnit --tests "*ToastBuilderTest*"
+# Unverified: toast-builder-builds-hidden-unattached-toasts-and-may-repeat
+
+
+## Unverified
+
+### Unverified: toast-public-java-api
+
+Affects Requirement `Public Java API` and `Close button touch dismisses`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: toast-host-attachment-and-compose-event-lifecycle
+
+Affects Requirement `Host attachment and Compose event lifecycle` and `Compose keyed replacement`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: toast-owner-observation-and-teardown
+
+Affects Requirement `Owner observation and teardown` and `Wrapped owner is destroyed`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: toast-duration-semantics
+
+Affects Requirement `Duration semantics` and `Negative duration rejected`, `Visible duration is replaced`, `Duration changes during exit`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: toast-slide-fade-animation
+
+Affects Requirement `Slide + fade animation` and `Entrance slides down and fades in`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: toast-canvas-rendering-and-text-handling
+
+Affects Requirement `Canvas rendering and text handling` and `Long text truncates with ellipsis`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: toast-dimensions-and-screen-integration
+
+Affects Requirement `Dimensions and Screen integration` and `Screen hosts one toast at a time`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: toast-java-builder-api
+
+Affects Requirement `Java Builder API` and `Required arguments reject null immediately`, `Negative duration rejected at configuration time`, `Defaults match native Toast`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: toast-builder-builds-hidden-unattached-toasts-and-may-repeat
+
+Affects Requirement `Builder builds hidden, unattached Toasts and may repeat` and `build does not show or attach`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

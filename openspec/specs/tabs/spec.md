@@ -5,6 +5,7 @@ indicator and per-tab optional ">" more-indicator. Follows `component-contract`
 `ILocalizable`, and is owned by `Screen`.
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Tabs` (`tabs/Tabs.java`) SHALL expose `setItems(List<TabItem>)`, `setTheme(Theme)`,
@@ -42,7 +43,8 @@ null element in `setItems`, and a `TabItem` with null value or label SHALL all t
 - **THEN** the newer selection remains current
 - **AND** the observer snapshot for the in-flight event is unchanged
 
-# Gate: ./gradlew testUnit --tests "*TabsTest*"
+# Unverified: tabs-public-java-api
+
 
 ### Requirement: Selection always references an existing item
 
@@ -80,7 +82,8 @@ stale coordinates even if `selectedValue` is somehow non-empty with an invalid i
 - **WHEN** two items share the same value and that value is selected
 - **THEN** the first item (lowest index) owns the indicator geometry
 
-# Gate: ./gradlew testUnit --tests "*TabsTest*"
+# Unverified: tabs-selection-always-references-an-existing-item
+
 
 ### Requirement: TabItem data model
 
@@ -104,7 +107,8 @@ render internal `value` as localization fallback, and exact empty string SHALL r
 - **THEN** `isSelected()` returns `false`; only a `TabItem` from `Builder.build()` carries
   a real `selected` flag, which `Tabs.Builder` reads to auto-select on `build()`
 
-# Gate: ./gradlew testUnit --tests "*TabsTest*"
+# Unverified: tabs-tabitem-data-model
+
 
 ### Requirement: Constants and dynamic padding
 
@@ -120,7 +124,8 @@ else `5`.
 - **THEN** `getPaddingBottom()` returns `25` (room for the indicator)
 - **AND** when no tab has more, it returns `5`
 
-# Gate: ./gradlew testUnit --tests "*TabsTest*"
+# Unverified: tabs-constants-and-dynamic-padding
+
 
 ### Requirement: Canvas rendering and selection animation
 
@@ -136,7 +141,8 @@ animate via `ValueAnimator` over `TabsTheme.ANIMATION_DURATION` (400ms) with an
 - **THEN** the indicator slides over 400ms with overshoot; with
   `setAnimationsEnabled(false)` it jumps instantly
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: tabs-canvas-rendering-and-selection-animation
+
 
 ### Requirement: Builder API
 
@@ -176,7 +182,8 @@ item SHALL throw `IllegalArgumentException` before any mutation.
 - **WHEN** `topPadding(px)` and `animationsEnabled(false)` are chained before `build()`
 - **THEN** the built Tabs reports the supplied `getTopPadding()` and `isAnimationsEnabled()`
 
-# Gate: ./gradlew testUnit --tests "*TabsTest*"
+# Unverified: tabs-builder-api
+
 
 ### Requirement: Kotlin Tabs factory
 
@@ -201,4 +208,35 @@ attached or any listener installed. The returned `Tabs` SHALL be unattached.
 - **THEN** `Tabs.Builder.build()` throws `IllegalArgumentException` before constructing any
   Tabs View
 
-# Gate: ./gradlew testUnit --tests "*TabsTest*"
+# Unverified: tabs-kotlin-tabs-factory
+
+
+## Unverified
+
+### Unverified: tabs-public-java-api
+
+Affects Requirement `Public Java API` and `Disabled tabs are ignored`, `Consumer and additional observers are independent`, `Reentrant selection and listener mutation are deterministic`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: tabs-selection-always-references-an-existing-item
+
+Affects Requirement `Selection always references an existing item` and `Unknown value clears the selection`, `Removing the selected item clears the selection`, `Empty item list has no selection`, `Duplicate values resolve to the first match`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: tabs-tabitem-data-model
+
+Affects Requirement `TabItem data model` and `Missing label is not replaced by internal value`, `isSelected is real only via the Builder`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: tabs-constants-and-dynamic-padding
+
+Affects Requirement `Constants and dynamic padding` and `Padding auto-extends for more-indicators`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: tabs-canvas-rendering-and-selection-animation
+
+Affects Requirement `Canvas rendering and selection animation` and `Selection slides to the new tab`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: tabs-builder-api
+
+Affects Requirement `Builder API` and `Builder auto-selects the pre-selected tab`, `selectedValue overrides isSelected and is validated before mutation`, `Builder defensively copies the items list`, `topPadding and animationsEnabled apply on build`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: tabs-kotlin-tabs-factory
+
+Affects Requirement `Kotlin Tabs factory` and `Valid factory builds an unattached, configured Tabs`, `Invalid input throws before mutation`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

@@ -21,7 +21,9 @@ programmatic `performClick()` SHALL also clear a tracked row gesture.
 - **WHEN** an enabled full-row tap completes
 - **THEN** the checked state and callback change exactly once
 
-# Gate: ./gradlew testUnit --tests "*CheckboxTestUnit"
+# Unverified: checkbox-full-row-native-toggle
+
+
 ### Requirement: Public Java API
 
 `Checkbox` (`checkbox/Checkbox.java`) SHALL expose `setTheme(Theme)`/`getCurrentTheme()`,
@@ -46,7 +48,8 @@ layout `setMargin(int,int,int,int)` with the four getters and `isMarginSet()`, a
 - **WHEN** `setLanguage(Language.RU)` then `resetLanguage()` is called
 - **THEN** `getCurrentLanguage()` is null and localized text resolves to the "en" code
 
-# Gate: ./gradlew testUnit --tests "*CheckboxTest*"
+# Unverified: checkbox-public-java-api
+
 
 ### Requirement: CheckboxPrimitive three-layer bitmap rendering
 
@@ -64,7 +67,8 @@ selection animates with `ValueAnimator` over 400ms.
 - **THEN** the on-mask alpha rises with `animationProgress` (clamped 0..1) and the knob X
   overshoots to its ON anchor
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: checkbox-checkboxprimitive-three-layer-bitmap-rendering
+
 
 ### Requirement: Dimensions and knob size
 
@@ -80,7 +84,8 @@ for dark themes.
 - **THEN** it returns the `40px` dark knob for dark themes and the `34px` light knob for
   light themes
 
-# Gate: ./gradlew testUnit --tests "*CheckboxTest*"
+# Unverified: checkbox-dimensions-and-knob-size
+
 
 ### Requirement: Builder API
 
@@ -96,7 +101,8 @@ configured `Checkbox`.
 - **THEN** the returned Checkbox is checked, has the localized label, and the listener
   registered
 
-# Gate: ./gradlew testUnit --tests "*CheckboxTest*"
+# Unverified: checkbox-builder-api
+
 
 ### Requirement: Compose wrapper null-clears controlled props
 
@@ -117,4 +123,31 @@ never replayed on recomposition.
 - **WHEN** the wrapper recomposes `language = Language.RU -> null`
 - **THEN** `getCurrentLanguage()` is null and localized text resolves to the "en" code
 
-# Gate: ./gradlew testUnit --tests "*CheckboxComposeNullableStateTestUnit"
+# Unverified: checkbox-compose-wrapper-null-clears-controlled-props
+
+
+## Unverified
+
+### Unverified: checkbox-full-row-native-toggle
+
+Affects Requirement `Full-row native toggle` and `A full-row tap toggles once`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: checkbox-public-java-api
+
+Affects Requirement `Public Java API` and `Instant vs animated checked change`, `resetLanguage clears the active language`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: checkbox-checkboxprimitive-three-layer-bitmap-rendering
+
+Affects Requirement `CheckboxPrimitive three-layer bitmap rendering` and `Mask alpha tracks animation progress`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: checkbox-dimensions-and-knob-size
+
+Affects Requirement `Dimensions and knob size` and `Knob bitmap differs by brightness`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: checkbox-builder-api
+
+Affects Requirement `Builder API` and `Builder wires label and listener`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: checkbox-compose-wrapper-null-clears-controlled-props
+
+Affects Requirement `Compose wrapper null-clears controlled props` and `label and description clear on null`, `language resets on null`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

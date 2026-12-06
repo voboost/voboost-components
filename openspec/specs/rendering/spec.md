@@ -4,6 +4,7 @@ the ValueAnimator + interpolator animation pattern, the per-component hardware
 layer policy, and the 60fps automotive target.
 
 ## Requirements
+
 ### Requirement: Canvas rendering for custom-drawn components
 
 Components that own their appearance (RadioPrimitive, ButtonPrimitive,
@@ -18,6 +19,9 @@ drawing.
 - **WHEN** a custom-drawn component (e.g. RadioPrimitive) is invalidated
 - **THEN** its `onDraw` draws the documented layers (background, selection,
   text/knob) with the active theme's colors from the `*Theme` scheme
+
+# Unverified: rendering-canvas-rendering-for-custom-drawn-components
+
 
 ### Requirement: ValueAnimator + interpolator animations
 
@@ -42,6 +46,9 @@ obsolete completion cannot mutate a detached View.
   (e.g. Radio/Checkbox/Tabs 400ms, Section expand 200ms) with the documented
   interpolator
 
+# Unverified: rendering-valueanimator-interpolator-animations
+
+
 ### Requirement: Per-component hardware layer policy
 
 Each custom-drawn component SHALL declare its hardware layer type explicitly via
@@ -57,6 +64,9 @@ Each custom-drawn component SHALL declare its hardware layer type explicitly via
   ButtonPrimitive/SelectPrimitive/Select/SelectWheel/Tabs/Section/Toast use
   `LAYER_TYPE_HARDWARE`)
 
+# Unverified: rendering-per-component-hardware-layer-policy
+
+
 ### Requirement: 60fps target on automotive hardware
 
 Components SHALL be optimized to render at 60fps on the target automotive
@@ -71,6 +81,23 @@ cached per text string; `Paint` objects reused rather than reallocated per frame
   `BitmapFactory.decodeStream` / `new LinearGradient` / `Font.getBold` runs per
   frame
 
-# Manual check: ./gradlew :demo-pixel:test — inspect the .txt PixelComparison
-# reports (regression-only: no fixed percentage threshold) for animation/visual
-# regressions. There is no automated fps gate.
+# Unverified: rendering-60fps-target-on-automotive-hardware
+
+
+## Unverified
+
+### Unverified: rendering-canvas-rendering-for-custom-drawn-components
+
+Affects Requirement `Canvas rendering for custom-drawn components` and `A custom component renders its layers`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: rendering-valueanimator-interpolator-animations
+
+Affects Requirement `ValueAnimator + interpolator animations` and `Selection animates over the documented duration`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: rendering-per-component-hardware-layer-policy
+
+Affects Requirement `Per-component hardware layer policy` and `RadioPrimitive hardware layer`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: rendering-60fps-target-on-automotive-hardware
+
+Affects Requirement `60fps target on automotive hardware` and `Repeated invalidation does not reload assets`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

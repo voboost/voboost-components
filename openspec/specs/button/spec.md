@@ -18,7 +18,9 @@ SHALL not invoke the listener.
 - **WHEN** the primitive child receives a completed enabled tap
 - **THEN** the listener is invoked once with the public Button
 
-# Gate: ./gradlew testUnit --tests "*ButtonTestUnit"
+# Unverified: button-native-input-ownership
+
+
 ### Requirement: Public Java API
 
 `Button` (`button/Button.java`) SHALL expose `setText(String)`/`getText()`,
@@ -49,7 +51,8 @@ compatible.
 - **WHEN** `padding(...)` then `resetPadding()` is called
 - **THEN** each per-side override is cleared so the default horizontal padding is used
 
-# Gate: ./gradlew testUnit --tests "*ButtonTest*"
+# Unverified: button-public-java-api
+
 
 ### Requirement: ButtonStyle and theme colors
 
@@ -65,7 +68,8 @@ background).
 - **THEN** the primitive paints the accent-colored primary background vs the neutral
   secondary background for the active theme
 
-# Gate: ./gradlew testUnit --tests "*ButtonTest*"
+# Unverified: button-buttonstyle-and-theme-colors
+
 
 ### Requirement: ButtonPrimitive rendering and hardware layer
 
@@ -79,7 +83,8 @@ computed in `onMeasure` from text + horizontal padding; there SHALL be no minimu
 - **THEN** their measured widths differ by the text-width delta; neither is clamped to a
   minimum
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: button-buttonprimitive-rendering-and-hardware-layer
+
 
 ### Requirement: Dimensions
 
@@ -92,7 +97,8 @@ padding SHALL be overridable via `padding(int,int,int,int)` and the Builder `.pa
 - **WHEN** a Button is created without an explicit padding override
 - **THEN** its horizontal padding is `38px` on each side
 
-# Gate: ./gradlew testUnit --tests "*ButtonTest*"
+# Unverified: button-dimensions
+
 
 ### Requirement: Builder API
 
@@ -108,7 +114,8 @@ and `onClick(View.OnClickListener)`; `build()` SHALL return a configured `Button
 - **THEN** the returned `Button` has bold text, the click listener wired, and reports the supplied
 theme/language
 
-# Gate: ./gradlew testUnit --tests "*ButtonTest*"
+# Unverified: button-builder-api
+
 
 ### Requirement: Compose wrapper null-clears controlled props
 
@@ -139,4 +146,35 @@ at-most-once creation hook, never replayed on recomposition.
 - **THEN** the primitive padding overrides are cleared so the default horizontal padding is
 restored, not zero
 
-# Gate: ./gradlew testUnit --tests "*ButtonComposeNullableStateTestUnit"
+# Unverified: button-compose-wrapper-null-clears-controlled-props
+
+
+## Unverified
+
+### Unverified: button-native-input-ownership
+
+Affects Requirement `Native input ownership` and `Primitive tap invokes the public listener`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: button-public-java-api
+
+Affects Requirement `Public Java API` and `Null theme/language rejected`, `resetLanguage clears the active language`, `resetPadding restores the default fallback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: button-buttonstyle-and-theme-colors
+
+Affects Requirement `ButtonStyle and theme colors` and `Style switches the color scheme`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: button-buttonprimitive-rendering-and-hardware-layer
+
+Affects Requirement `ButtonPrimitive rendering and hardware layer` and `Width follows text length`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: button-dimensions
+
+Affects Requirement `Dimensions` and `Default horizontal padding is 38px`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: button-builder-api
+
+Affects Requirement `Builder API` and `Builder assembles a configured Button`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: button-compose-wrapper-null-clears-controlled-props
+
+Affects Requirement `Compose wrapper null-clears controlled props` and `description clears on null`, `language resets on null`, `all-null padding restores the default`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

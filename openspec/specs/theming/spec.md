@@ -3,6 +3,7 @@ Specify the shared `Theme` enum, the `IThemable` propagation contract, and the
 container-vs-leaf propagation pattern used by every theme-aware component.
 
 ## Requirements
+
 ### Requirement: Theme enum fixed to four vehicle variants
 
 The library SHALL expose a single `Theme` enum (`theme/Theme.java`) with exactly
@@ -30,7 +31,8 @@ key their color schemes off this enum.
 - **THEN** it returns true only for an exact (case-sensitive) match against one of
   the four canonical string values
 
-# Gate: ./gradlew testUnit --tests "*ThemeTest*"
+# Unverified: theming-theme-enum-fixed-to-four-vehicle-variants
+
 
 ### Requirement: IThemable propagation contract
 
@@ -93,4 +95,15 @@ parent propagates unconditionally to all currently owned children via
 - **THEN** it does not throw; `HintTheme.getTextColor(null)` resolves to the
   light/default muted color (`#801a1e28`)
 
-# Gate: ./gradlew testUnit --tests "*ThemeTest*" "*IThemableTest*"
+# Unverified: theming-ithemable-propagation-contract
+
+
+## Unverified
+
+### Unverified: theming-theme-enum-fixed-to-four-vehicle-variants
+
+Affects Requirement `Theme enum fixed to four vehicle variants` and `Theme enum value count`, `Case-insensitive parse with FREE_DARK fallback`, `Strict validation is case-sensitive`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: theming-ithemable-propagation-contract
+
+Affects Requirement `IThemable propagation contract` and `Container propagates to all IThemable children`, `Late-attached child inherits state only when it has none`, `Leaf renders itself`, `Leaf delegates to a child primitive`, `Hint tolerates a null theme`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

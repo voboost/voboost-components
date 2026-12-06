@@ -5,6 +5,7 @@ values, parsing, interface shape, utility behavior); the full propagation contra
 per-call `Map` localization model are specified in `localization` and are not repeated here.
 
 ## Requirements
+
 ### Requirement: Language enum fixed to EN and RU
 
 The library SHALL expose a single `Language` enum (`i18n/Language.java`) with exactly two
@@ -16,7 +17,8 @@ values: `EN("en")` and `RU("ru")`. The string code SHALL round-trip via `getCode
 - **THEN** it contains exactly two entries: EN, RU
 - **AND** their `getCode()` strings are `"en"` and `"ru"`
 
-# Gate: ./gradlew testUnit --tests "*LanguageTest*"
+# Unverified: language-language-enum-fixed-to-en-and-ru
+
 
 ### Requirement: Case-insensitive fromCode with EN fallback
 
@@ -29,7 +31,8 @@ empty, or unknown value.
 - **WHEN** `Language.fromCode("fr")` or `Language.fromCode(null)` is called
 - **THEN** it returns `Language.EN`
 
-# Gate: ./gradlew testUnit --tests "*LanguageTest*"
+# Unverified: language-case-insensitive-fromcode-with-en-fallback
+
 
 ### Requirement: ILocalizable interface shape
 
@@ -52,7 +55,8 @@ repeated here.
 - **WHEN** `getCurrentLanguage()` is called on a freshly-constructed component
 - **THEN** it returns null (the backing field defaults to null)
 
-# Gate: ./gradlew testUnit --tests "*ILocalizableTest*"
+# Unverified: language-ilocalizable-interface-shape
+
 
 ### Requirement: I18nUtils resolves a localized string with a default
 
@@ -69,7 +73,8 @@ language SHALL return `defaultValue`. The full per-call Map model is specified i
 - **WHEN** the map or language is null
 - **THEN** it returns the default value without throwing
 
-# Gate: ./gradlew testUnit --tests "*I18nUtilsTest*"
+# Unverified: language-i18nutils-resolves-a-localized-string-with-a-default
+
 
 ### Requirement: I18nUtils is a non-instantiable utility
 
@@ -81,4 +86,27 @@ language SHALL return `defaultValue`. The full per-call Map model is specified i
 - **WHEN** reflection or a subclass tries to instantiate `I18nUtils`
 - **THEN** the private constructor throws `AssertionError`
 
-# Gate: ./gradlew testUnit --tests "*I18nUtilsTest*"
+# Unverified: language-i18nutils-is-a-non-instantiable-utility
+
+
+## Unverified
+
+### Unverified: language-language-enum-fixed-to-en-and-ru
+
+Affects Requirement `Language enum fixed to EN and RU` and `Language enum value count`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: language-case-insensitive-fromcode-with-en-fallback
+
+Affects Requirement `Case-insensitive fromCode with EN fallback` and `Unknown code falls back`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: language-ilocalizable-interface-shape
+
+Affects Requirement `ILocalizable interface shape` and `Interface declares exactly three methods`, `getCurrentLanguage is null before setLanguage`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: language-i18nutils-resolves-a-localized-string-with-a-default
+
+Affects Requirement `I18nUtils resolves a localized string with a default` and `Missing code uses stable fallback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: language-i18nutils-is-a-non-instantiable-utility
+
+Affects Requirement `I18nUtils is a non-instantiable utility` and `Attempt to instantiate I18nUtils`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

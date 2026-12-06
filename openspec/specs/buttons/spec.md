@@ -6,6 +6,7 @@ core + Kotlin Compose wrapper, self-contained, pixels) and implements
 `IThemable`/`ILocalizable` as a container over its child Buttons.
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Buttons` (`buttons/Buttons.java`) SHALL expose `setButtons(List<ButtonConfig>)`,
@@ -28,7 +29,8 @@ implements the `theming`/`localization` container propagation contracts over its
 - **WHEN** `setLanguage(Language.RU)` then `resetLanguage()` is called
 - **THEN** `getCurrentLanguage()` is null and localized text resolves to the "en" code
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-public-java-api
+
 
 ### Requirement: All buttons render SECONDARY; selectedValue is data only
 
@@ -47,7 +49,8 @@ with that button's value.
 - **THEN** every button still renders as SECONDARY and `getSelectedValue()` returns `"v1"`
 - **AND** the listener is NOT fired (programmatic selection never fires the callback)
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-all-buttons-render-secondary-selectedvalue-is-data-only
+
 
 ### Requirement: User tap fires OnValueChangeListener exactly once
 
@@ -66,7 +69,8 @@ disabled Buttons group SHALL NOT fire the callback and SHALL NOT change `selecte
 - **WHEN** `Buttons` is disabled and a touch DOWN/UP is dispatched on a child Button
 - **THEN** `onValueChange` does not fire and `getSelectedValue()` is unchanged
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-user-tap-fires-onvaluechangelistener-exactly-once
+
 
 ### Requirement: ButtonConfig data model
 
@@ -82,7 +86,8 @@ button to `PRIMARY`; the field is retained for API stability and is not consulte
 - **WHEN** `new ButtonConfig("v1", "Label")` is constructed
 - **THEN** its style is `ButtonStyle.SECONDARY`
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-buttonconfig-data-model
+
 
 ### Requirement: No onDraw; child Buttons render everything
 
@@ -96,7 +101,8 @@ remove the excess when the count decreases.
 - **WHEN** `setButtons` is called with the same number of configs as before
 - **THEN** the existing child Button views are reused (no new Button instances created)
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-no-ondraw-child-buttons-render-everything
+
 
 ### Requirement: Dimensions
 
@@ -115,7 +121,8 @@ size `24px` (`TEXT_SIZE_PX`). The title text size is `32px`, applied directly in
 - **THEN** each child's `LayoutParams.leftMargin` is `BUTTON_GAP_PX` (`10px`), so adjacent
   buttons are separated by `10px` and the first child also carries a `10px` leading margin
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-dimensions
+
 
 ### Requirement: Builder API
 
@@ -131,7 +138,8 @@ whose chainable methods cover optional text (`title`, `descriptionAbove`, `right
 - **THEN** the returned `Buttons` reports the supplied buttons, `getSelectedValue()` returns `"v1"`,
   and the value-change listener is wired
 
-# Gate: ./gradlew testUnit --tests "*ButtonsTest*"
+# Unverified: buttons-builder-api
+
 
 ### Requirement: Compose wrapper null-clears controlled props and callback
 
@@ -161,4 +169,39 @@ null on the same `Buttons` instance
 - **THEN** the native listener is cleared on null, reinstalled on the same View for the latest
 callback, and only the latest callback receives the next event
 
-# Gate: ./gradlew testUnit --tests "*ButtonsComposeNullableStateTestUnit"
+# Unverified: buttons-compose-wrapper-null-clears-controlled-props-and-callback
+
+
+## Unverified
+
+### Unverified: buttons-public-java-api
+
+Affects Requirement `Public Java API` and `Null theme/language rejected`, `resetLanguage clears the active language`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: buttons-all-buttons-render-secondary-selectedvalue-is-data-only
+
+Affects Requirement `All buttons render SECONDARY; selectedValue is data only` and `Selection does not promote a button to PRIMARY`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: buttons-user-tap-fires-onvaluechangelistener-exactly-once
+
+Affects Requirement `User tap fires OnValueChangeListener exactly once` and `Tapping each button fires the listener with its value`, `A disabled group does not fire the callback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: buttons-buttonconfig-data-model
+
+Affects Requirement `ButtonConfig data model` and `Two-arg config defaults to SECONDARY`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: buttons-no-ondraw-child-buttons-render-everything
+
+Affects Requirement `No onDraw; child Buttons render everything` and `Rebuilding with the same count reuses views`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: buttons-dimensions
+
+Affects Requirement `Dimensions` and `Each button child carries a 10px left margin`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: buttons-builder-api
+
+Affects Requirement `Builder API` and `Builder assembles a configured Buttons`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: buttons-compose-wrapper-null-clears-controlled-props-and-callback
+
+Affects Requirement `Compose wrapper null-clears controlled props and callback` and `selection and text clear on null`, `programmatic clearing emits no callback`, `optional callback is physically cleared and reinstalled`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

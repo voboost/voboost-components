@@ -18,7 +18,9 @@ scroll gestures SHALL not select a value.
 - **WHEN** a tap occurs in an optional title or description region
 - **THEN** the selected value remains unchanged
 
-# Gate: ./gradlew testUnit --tests "*RadioTestUnit"
+# Unverified: radio-native-hit-regions
+
+
 ### Requirement: Public Java API
 
 `Radio` (`radio/Radio.java`) SHALL expose `setButtons(List<RadioButton>)`,
@@ -36,7 +38,8 @@ implements the `theming`/`localization` leaf-delegates-to-primitive pattern.
 - **WHEN** `setOptionHandler("custom", handler)` is set and the user selects "custom"
 - **THEN** the per-option handler runs in addition to the value-change listener
 
-# Gate: ./gradlew testUnit --tests "*RadioTest*"
+# Unverified: radio-public-java-api
+
 
 ### Requirement: RadioButton data model
 
@@ -49,7 +52,8 @@ SHALL be the first available label when the active language is absent.
 - **WHEN** `RadioButton.getText(lang)` is called and the map has no entry for `lang`
 - **THEN** the first value in the map's iteration order is returned, never throwing
 
-# Gate: ./gradlew testUnit --tests "*RadioTest*"
+# Unverified: radio-radiobutton-data-model
+
 
 ### Requirement: RadioPrimitive rendering per theme family
 
@@ -67,7 +71,8 @@ disabled — contrast Button/Select which use `LAYER_TYPE_HARDWARE`).
 - **THEN** the selection background is a `LinearGradient`-filled rounded rect, not a
   NinePatch
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: radio-radioprimitive-rendering-per-theme-family
+
 
 ### Requirement: Animation and delayed value-change callback
 
@@ -82,7 +87,8 @@ documented 400ms duration (constant in `RadioDimensions`). On touch selection,
 - **THEN** the 400ms slide animation starts immediately and the value-change callback fires
   300ms later, while the animation is still running
 
-# Gate: ./gradlew testUnit --tests "*RadioTest*"
+# Unverified: radio-animation-and-delayed-value-change-callback
+
 
 ### Requirement: Selection normalization and callback validity
 
@@ -98,7 +104,8 @@ captured value while the same selection generation remains current.
 - **WHEN** the user taps B and code selects C before B's delayed callback runs
 - **THEN** the selected value is C and no stale callback for B is delivered
 
-# Gate: ./gradlew testUnit --tests "*RadioTestUnit"
+# Unverified: radio-selection-normalization-and-callback-validity
+
 
 ### Requirement: Builder API
 
@@ -115,7 +122,8 @@ per-option handlers; `build()` SHALL return a configured `Radio`.
 - **THEN** the returned Radio has the title set, "en" selected, and the per-option handler
   registered for "en"
 
-# Gate: ./gradlew testUnit --tests "*RadioTest*"
+# Unverified: radio-builder-api
+
 
 ### Requirement: Compose wrapper null-clears controlled props
 
@@ -133,7 +141,7 @@ replayed on recomposition.
 - **WHEN** the wrapper recomposes `title/descriptionAbove/descriptionBelow = A -> null`
 - **THEN** the corresponding text views are hidden on the same `Radio` instance
 
-# Gate: ./gradlew testUnit --tests "*RadioComposeNullableStateTestUnit"
+# Unverified: radio-compose-wrapper-null-clears-controlled-props
 
 ### Requirement: Description above follows visible title spacing
 
@@ -149,3 +157,37 @@ The description above SHALL have the title gap only when a nonempty title is vis
 Command: `./gradlew testUnit --tests "ru.voboost.components.radio.RadioTestUnit.descriptionAboveGapRequiresVisibleTitle"`
 
 Gate contract: **Maps** Requirement `Description above follows visible title spacing` and Scenario `Description above without title`. **Preconditions** A description above is present and the localized title changes from absent to nonempty, empty and null. **Observable result** The hint top margin is zero without a visible title and the default title gap with a visible title; its lower gap remains the component default. **Evidence boundary** Host component geometry only; native OEM controls and physical device appearance are checked separately.
+
+## Unverified
+
+### Unverified: radio-native-hit-regions
+
+Affects Requirement `Native hit regions` and `Title tap does not select`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: radio-public-java-api
+
+Affects Requirement `Public Java API` and `Option handler fires for a specific value`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: radio-radiobutton-data-model
+
+Affects Requirement `RadioButton data model` and `Label fallback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: radio-radioprimitive-rendering-per-theme-family
+
+Affects Requirement `RadioPrimitive rendering per theme family` and `Dreamer theme uses a gradient selection`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: radio-animation-and-delayed-value-change-callback
+
+Affects Requirement `Animation and delayed value-change callback` and `Value-change fires mid-animation`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: radio-selection-normalization-and-callback-validity
+
+Affects Requirement `Selection normalization and callback validity` and `Programmatic selection supersedes a touch callback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: radio-builder-api
+
+Affects Requirement `Builder API` and `Builder wires required and optional fields`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: radio-compose-wrapper-null-clears-controlled-props
+
+Affects Requirement `Compose wrapper null-clears controlled props` and `title and descriptions clear on null`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

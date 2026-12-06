@@ -4,6 +4,7 @@ content areas, drives animated panel transitions, owns the screen-lift state, an
 `Toast` notifications. Follows `component-contract` (Java core + Kotlin Compose wrapper,
 self-contained, pixels) and implements both `IThemable` and `ILocalizable` as a container.
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Screen` (`screen/Screen.java`, a `ViewGroup`) SHALL expose theme/language setters
@@ -31,6 +32,9 @@ SHALL be called on the Android main thread.
 - **WHEN** `setActivePanel(i)` is called with a valid index and animations enabled
 - **THEN** the panel transition runs via `ObjectAnimator` on `translationY` for
   `ScreenTheme.PANEL_TRANSITION_DURATION` (300ms), cancelling any in-flight transition
+
+# Unverified: screen-public-java-api
+
 
 ### Requirement: Deterministic panel ownership and selection
 
@@ -65,7 +69,8 @@ index. An invalid index SHALL clear both logical selection and all visible panel
 - **WHEN** the active Panel is removed, or `setActivePanel` receives an invalid index
 - **THEN** `getActivePanel()` is null and no panel wrapper remains attached to Screen
 
-# Gate: ./gradlew testUnit --tests "*ScreenTest*"
+# Unverified: screen-deterministic-panel-ownership-and-selection
+
 
 ### Requirement: Compose wrapper bridges but owns no logic
 
@@ -91,7 +96,8 @@ SHALL remain behaviorally unchanged until their documented removal window.
 - **THEN** the Compose wrapper defaults to `175`
 - **AND** the raw Java `Screen` instance defaults to `ScreenTheme.DEFAULT_OFFSET_X = 145`
 
-# Gate: ./gradlew testUnit --tests "*ScreenTest*"
+# Unverified: screen-compose-wrapper-bridges-but-owns-no-logic
+
 
 ### Requirement: Keyed Compose content API
 
@@ -121,6 +127,9 @@ already handed to the reconciler.
 
 - **WHEN** two panels declare `TabItem`s with equal `value`
 - **THEN** validation throws before any native mutation, reporting the duplicate panel key
+
+# Unverified: screen-keyed-compose-content-api
+
 
 ### Requirement: Keyed reconciliation, identity, lifecycle, and events
 
@@ -190,6 +199,9 @@ parent path and offending key before any native View is created or mutated.
 - **WHEN** keyed Compose Screen recomposes with a new selected-panel or lift callback
 - **THEN** the retained native listener adapter dispatches only through the latest callback
 
+# Unverified: screen-keyed-reconciliation-identity-lifecycle-and-events
+
+
 ### Requirement: Screen onViewCreated creation callback
 
 The keyed `Screen(...)` overload SHALL expose `onViewCreated: ((Screen) -> Unit)?`. It SHALL fire
@@ -202,6 +214,9 @@ imperative interop; Compose properties remain authoritative on later updates.
 
 - **WHEN** a keyed `Screen` is composed and then recomposed by a state change
 - **THEN** `onViewCreated` is invoked exactly once for the newly created native Screen
+
+# Unverified: screen-screen-onviewcreated-creation-callback
+
 
 ### Requirement: Screen-lift state and toast integration
 
@@ -227,7 +242,8 @@ one left `GONE` in the Screen hierarchy.
 - **THEN** the old Toast is released and absent from the hierarchy, `getCurrentToast()` is null after
   detach, and exactly the new Toast is attached after the next `showToast`
 
-# Gate: ./gradlew testUnit --tests "*ScreenTest*"
+# Unverified: screen-screen-lift-state-and-toast-integration
+
 
 ### Requirement: Tabs consumer listener ownership
 
@@ -258,7 +274,8 @@ Detach SHALL remove the internal observer; reattach SHALL restore it and synchro
 - **WHEN** Tabs changes while Screen is detached and Screen later reattaches
 - **THEN** Screen synchronizes to the current Tabs selection without retaining a detached observer
 
-# Gate: ./gradlew testUnit --tests "*ScreenTest*"
+# Unverified: screen-tabs-consumer-listener-ownership
+
 
 ### Requirement: ScreenView cancellation cleanup
 
@@ -272,7 +289,8 @@ The next gesture SHALL start independently from stable geometry.
 - **THEN** the child layout is restored, parent interception is released, and a following gesture
   computes displacement from its own DOWN event
 
-# Gate: ./gradlew testUnit --tests "*ScreenViewTest*"
+# Unverified: screen-screenview-cancellation-cleanup
+
 
 ### Requirement: Builder API
 
@@ -307,7 +325,8 @@ SHALL apply offsets and the animation toggle before panels and tabs, set panels 
 - **THEN** the Builder throws `IllegalArgumentException` and a following valid `offsets()`
   call still applies cleanly with no partially-applied offset state
 
-# Gate: ./gradlew testUnit --tests "*ScreenTest*" --tests "*ScreenBuilderParity*"
+# Unverified: screen-builder-api
+
 
 ### Requirement: Kotlin Screen factory
 
@@ -334,7 +353,8 @@ subsequent external synchronization uses explicit runtime APIs (e.g. `screen.set
 - **THEN** `Screen.Builder.build()` throws `IllegalArgumentException` before constructing any
   Screen View
 
-# Gate: ./gradlew testUnit --tests "*ScreenTest*" --tests "*ScreenBuilderParity*"
+# Unverified: screen-kotlin-screen-factory
+
 
 ### Requirement: Panel transition rendering model
 
@@ -356,7 +376,8 @@ completion SHALL NOT mutate a newer transition or hierarchy.
 - **WHEN** the Screen has not yet been measured
 - **THEN** the transition is a no-op (or measured-deferred) until valid dimensions exist
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: screen-panel-transition-rendering-model
+
 
 ### Requirement: Built Toast host ownership
 
@@ -390,4 +411,59 @@ code.
 - **THEN** it routes through the same host lifecycle as `showToast(Toast)`, including
   replacement of the current toast, attach/show through Screen, and removal after dismissal
 
-# Gate: ./gradlew testUnit --tests "*Screen*Toast*"
+# Unverified: screen-built-toast-host-ownership
+
+
+## Unverified
+
+### Unverified: screen-public-java-api
+
+Affects Requirement `Public Java API` and `Required props throw on null`, `setActivePanel animates the panel swap`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: screen-deterministic-panel-ownership-and-selection
+
+Affects Requirement `Deterministic panel ownership and selection` and `Invalid panel arrays are atomic`, `Foreign-parent panel preflight is atomic`, `Reorder, shrink, and invalid selection stay aligned`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: screen-compose-wrapper-bridges-but-owns-no-logic
+
+Affects Requirement `Compose wrapper bridges but owns no logic` and `offsetX default differs by API`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: screen-keyed-compose-content-api
+
+Affects Requirement `Keyed Compose content API` and `keyed overload declares the whole tree`, `panel identity is the TabItem value`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: screen-keyed-reconciliation-identity-lifecycle-and-events
+
+Affects Requirement `Keyed reconciliation, identity, lifecycle, and events` and `stable identity survives reorder`, `type change releases then creates after validation`, `latest callback is reached without recreating the listener`, `controlled value is authoritative on reconciliation`, `nativeView lifecycle is factory-once, update-every, onRelease-once`, `validation rejects bad input before mutation`, `Keyed lift callback becomes null`, `Keyed Screen-level callback is replaced`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: screen-screen-onviewcreated-creation-callback
+
+Affects Requirement `Screen onViewCreated creation callback` and `onViewCreated fires once and not on recomposition`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: screen-screen-lift-state-and-toast-integration
+
+Affects Requirement `Screen-lift state and toast integration` and `Screen lift state stored and reported`, `Detach terminates the current Toast session`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: screen-tabs-consumer-listener-ownership
+
+Affects Requirement `Tabs consumer listener ownership` and `Consumer and Screen each observe once`, `Foreign-parent Tabs preflight is atomic`, `Reentrant and detached selection stay aligned`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: screen-screenview-cancellation-cleanup
+
+Affects Requirement `ScreenView cancellation cleanup` and `Cancelled rubber-band gesture rebounds`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: screen-builder-api
+
+Affects Requirement `Builder API` and `Builder assembles a configured Screen`, `Builder applies offsets, animations, and language`, `offsets reject a negative value before any is applied`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: screen-kotlin-screen-factory
+
+Affects Requirement `Kotlin Screen factory` and `Valid factory builds an unattached, configured Screen`, `Validation throws before mutation`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: screen-panel-transition-rendering-model
+
+Affects Requirement `Panel transition rendering model` and `Transition slides both panels and defers until measured`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: screen-built-toast-host-ownership
+
+Affects Requirement `Built Toast host ownership` and `Foreign-parent built Toast rejected before mutation`, `Built Toast replaces the current toast and preserves the consumer callback`, `showToast(String, long) shares the ownership path`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

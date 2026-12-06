@@ -5,6 +5,7 @@ designed to slide inside `Screen` via `Screen.setActivePanel`. Follows `componen
 and `ILocalizable` as a container. Panel does NOT scroll — vertical scrolling is the job of
 the surrounding `ScreenView` in `Screen`.
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Panel` (`panel/Panel.java`) SHALL extend `LinearLayout` (orientation `VERTICAL`) and
@@ -20,7 +21,8 @@ call their setters once without traversing plain wrappers or separately invoking
 - **WHEN** `setTheme(null)` or `setLanguage(null)` is called
 - **THEN** `Panel` throws `IllegalArgumentException`
 
-# Gate: ./gradlew testUnit --tests "*PanelTest*"
+# Unverified: panel-public-java-api
+
 
 ### Requirement: Layout is a non-scrolling LinearLayout
 
@@ -34,7 +36,8 @@ container; vertical scrolling of the panel content is provided by the surroundin
 - **THEN** it is `android.widget.LinearLayout` (vertical), and no `ScrollView` participates
   in panel scrolling
 
-# Gate: ./gradlew testUnit --tests "*PanelTest*"
+# Unverified: panel-layout-is-a-non-scrolling-linearlayout
+
 
 ### Requirement: Overridden addView keeps child margins consistent
 
@@ -49,7 +52,8 @@ so only the last `Section` omits its bottom margin.
 - **THEN** every Section except the last has `isIncludeBottomMargin() == true`, and the
   last has it set to `false`
 
-# Gate: ./gradlew testUnit --tests "*PanelTest*"
+# Unverified: panel-overridden-addview-keeps-child-margins-consistent
+
 
 ### Requirement: Visual styling is intentionally blank
 
@@ -64,7 +68,8 @@ and the background image.
 - **THEN** `CORNER_RADIUS`, `PADDING`, `ELEVATION`, `BORDER_WIDTH` are all `0` and the
   background/border colors are `TRANSPARENT`
 
-# Gate: ./gradlew testUnit --tests "*PanelTest*"
+# Unverified: panel-visual-styling-is-intentionally-blank
+
 
 ### Requirement: Dimensions and Kotlin addSection extensions
 
@@ -80,7 +85,8 @@ wrapper.
 - **WHEN** `panel.addSection(title, theme, language) { ... }` is called from Kotlin
 - **THEN** a new `Section` is created, themed, added to the Panel, and returned
 
-# Gate: ./gradlew testUnit --tests "*PanelTest*"
+# Unverified: panel-dimensions-and-kotlin-addsection-extensions
+
 
 ### Requirement: Panel transitions delegate to Screen
 
@@ -95,7 +101,8 @@ Panel SHALL NOT animate itself; animated panel transitions are driven by `Screen
   `ScreenTheme.PANEL_TRANSITION_DURATION` (300ms); Panel only provides the transparent container
   that slides
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: panel-panel-transitions-delegate-to-screen
+
 
 ### Requirement: Java Builder API
 
@@ -113,7 +120,8 @@ not replace them.
 - **THEN** it throws `NullPointerException` (or `IllegalArgumentException`) before returning
   a Builder
 
-# Gate: ./gradlew testUnit --tests "*PanelBuilderTest*"
+# Unverified: panel-java-builder-api
+
 
 ### Requirement: Builder sections snapshot, preserve order, and reject null elements
 
@@ -133,7 +141,8 @@ append in call order. A later `sections` call SHALL replace the Builder-owned sn
 - **WHEN** `builder.addSection(null)` or `builder.sections(listWithNull)` is called
 - **THEN** the Builder throws before storing anything
 
-# Gate: ./gradlew testUnit --tests "*PanelBuilderTest*"
+# Unverified: panel-builder-sections-snapshot-preserve-order-and-reject-null-elements
+
 
 ### Requirement: Builder is single-use and validates before mutation
 
@@ -159,7 +168,8 @@ instance are unaffected.
 - **WHEN** a Section already attached to another `ViewGroup` is supplied
 - **THEN** `build()` throws `IllegalArgumentException` and no Section is attached
 
-# Gate: ./gradlew testUnit --tests "*PanelBuilderTest*"
+# Unverified: panel-builder-is-single-use-and-validates-before-mutation
+
 
 ### Requirement: Builder takes ownership and propagates inherited state
 
@@ -175,4 +185,47 @@ show or externally attach itself.
 - **THEN** the returned Panel has its configured compact/image state, its Sections attached
   and themed according to the inherited theme/language, and `Panel.getParent()` is null
 
-# Gate: ./gradlew testUnit --tests "*PanelBuilderTest*"
+# Unverified: panel-builder-takes-ownership-and-propagates-inherited-state
+
+
+## Unverified
+
+### Unverified: panel-public-java-api
+
+Affects Requirement `Public Java API` and `Null theme/language rejected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: panel-layout-is-a-non-scrolling-linearlayout
+
+Affects Requirement `Layout is a non-scrolling LinearLayout` and `Panel is a LinearLayout, not a ScrollView`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: panel-overridden-addview-keeps-child-margins-consistent
+
+Affects Requirement `Overridden addView keeps child margins consistent` and `Last section drops its bottom margin`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: panel-visual-styling-is-intentionally-blank
+
+Affects Requirement `Visual styling is intentionally blank` and `Panel draws nothing of its own`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: panel-dimensions-and-kotlin-addsection-extensions
+
+Affects Requirement `Dimensions and Kotlin addSection extensions` and `addSection DSL appends a configured Section`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: panel-panel-transitions-delegate-to-screen
+
+Affects Requirement `Panel transitions delegate to Screen` and `Panel does not own transition animation`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: panel-java-builder-api
+
+Affects Requirement `Java Builder API` and `Required arguments reject null immediately`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: panel-builder-sections-snapshot-preserve-order-and-reject-null-elements
+
+Affects Requirement `Builder sections snapshot, preserve order, and reject null elements` and `sections snapshots and preserves order`, `Null section element rejected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: panel-builder-is-single-use-and-validates-before-mutation
+
+Affects Requirement `Builder is single-use and validates before mutation` and `Second build throws`, `Duplicate identity rejected before attach`, `Foreign-parent Section rejected before attach`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: panel-builder-takes-ownership-and-propagates-inherited-state
+
+Affects Requirement `Builder takes ownership and propagates inherited state` and `Built Panel is unattached and configured`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

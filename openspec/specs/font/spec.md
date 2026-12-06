@@ -4,6 +4,7 @@ co-located `.ttf` assets, selecting the bold variant by text content. Used by ev
 text-rendering component. No Compose wrapper (a utility, not a View).
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Font` (`font/Font.java`) SHALL be a `final` class exposing only static helpers
@@ -16,7 +17,8 @@ assets SHALL be co-located under the `font/` package: `Font.ttf` (regular),
 - **WHEN** `Font.getRegular(context)` is called
 - **THEN** it returns the `Font.ttf` `Typeface`, never null
 
-# Gate: ./gradlew testUnit --tests "*FontTest*"
+# Unverified: font-public-java-api
+
 
 ### Requirement: Bold variant selected by content
 
@@ -28,12 +30,13 @@ contains any non-ASCII characters (e.g. Cyrillic).
 
 - **WHEN** `Font.getBold(context, "Hello")` is called
 - **THEN** the returned typeface is `Font_bold_ascii.ttf`
-- **WHEN** `Font.getBold(context, "Привет")` is called
+- **WHEN** `Font.getBold(context, text)` is called with text containing Cyrillic code points
 - **THEN** the returned typeface is `Font_bold_unicode.ttf`
 - **WHEN** `Font.getBold(context, null)` is called
 - **THEN** the returned typeface is `Font_bold_ascii.ttf`
 
-# Gate: ./gradlew testUnit --tests "*FontTest*"
+# Unverified: font-bold-variant-selected-by-content
+
 
 ### Requirement: Narrowed bold-unicode glyph contract (Latin and Cyrillic only)
 
@@ -53,7 +56,8 @@ limitation.
   still returns `Font_bold_unicode.ttf` (it does not throw or substitute a system typeface), and
   the missing-glyph behavior is left to the platform renderer
 
-# Gate: ./gradlew testUnit --tests "*FontTest*"
+# Unverified: font-narrowed-bold-unicode-glyph-contract-latin-and-cyrillic-only
+
 
 ### Requirement: Caching
 
@@ -67,7 +71,8 @@ the cached regular, bold ASCII, and bold Unicode instances (used for testing).
 - **THEN** the same cached `Typeface` instance is returned both times; the asset is decoded
   only on the first call
 
-# Gate: ./gradlew testUnit --tests "*FontTest*"
+# Unverified: font-caching
+
 
 ### Requirement: No fallback; throws on missing font
 
@@ -80,7 +85,8 @@ or cannot be decoded, `getRegular`/`getBold` SHALL throw `RuntimeException`.
   `clearCache()`
 - **THEN** it throws `RuntimeException` (it does not return null or a system fallback)
 
-# Gate: ./gradlew testUnit --tests "*FontTest*"
+# Unverified: font-no-fallback-throws-on-missing-font
+
 
 ### Requirement: Thread safety
 
@@ -94,4 +100,31 @@ from the main thread.
 - **THEN** no race corrupts the cache (every call returns a valid, fully-initialized
   `Typeface`)
 
-# Gate: ./gradlew testUnit --tests "*FontTest*"
+# Unverified: font-thread-safety
+
+
+## Unverified
+
+### Unverified: font-public-java-api
+
+Affects Requirement `Public Java API` and `Regular typeface loads`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: font-bold-variant-selected-by-content
+
+Affects Requirement `Bold variant selected by content` and `ASCII vs Unicode bold selection`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: font-narrowed-bold-unicode-glyph-contract-latin-and-cyrillic-only
+
+Affects Requirement `Narrowed bold-unicode glyph contract (Latin and Cyrillic only)` and `Glyph coverage is Latin + Cyrillic only`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: font-caching
+
+Affects Requirement `Caching` and `Repeated calls do not reload assets`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: font-no-fallback-throws-on-missing-font
+
+Affects Requirement `No fallback; throws on missing font` and `Missing asset throws`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: font-thread-safety
+
+Affects Requirement `Thread safety` and `Concurrent access is safe`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

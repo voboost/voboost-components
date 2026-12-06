@@ -5,6 +5,7 @@ comparison), and the regression-only pass rule for the demo-pixel-vs-hardware
 gate.
 
 ## Requirements
+
 ### Requirement: BEM co-located test structure
 
 Every component SHALL co-locate its tests in a `<Component>.test/` directory next
@@ -19,6 +20,9 @@ to the implementation, containing `<Component>TestUnit.java` (logic) and
 - **THEN** it contains `<Component>.test/<Component>TestUnit.java`,
   `<Component>.test/<Component>TestVisual.java`, and a
   `<Component>.screenshots/` directory (created on first recording)
+
+# Unverified: visual-regression-bem-co-located-test-structure
+
 
 ### Requirement: Roborazzi visual capture under Robolectric
 
@@ -40,6 +44,9 @@ for the one current exception.
 - **THEN** `ThemeTestVisual` intentionally does NOT call `captureRoboimage`, because
   `Theme` is an enum that produces no pixels; it asserts enum value/count/string
   stability instead. Each themable component owns its own Roborazzi suite.
+
+# Unverified: visual-regression-roborazzi-visual-capture-under-robolectric
+
 
 ### Requirement: demo-pixel compares against real vehicle hardware
 
@@ -85,27 +92,19 @@ task SHALL enforce this same rule.
 - **THEN** only `_2actual.png` (and the `_3diff.png` / `_4magenta.png` helpers)
   is written; `_1original.png` (the real-hardware reference) is left untouched
 
-# Manual check: ./gradlew :demo-pixel:test, then read the .txt files. A failing
-# run reports `FAIL: Match got WORSE!`; a passing run reports `PASS: Match
-# IMPROVED!` or `PASS: Match unchanged at XX.XX%`.
+# Unverified: visual-regression-demo-pixel-compares-against-real-vehicle-hardware
+
 
 ## Unverified
 
-### Unverified: missing reference images for most demo-pixel shots
+### Unverified: visual-regression-bem-co-located-test-structure
 
-24 of the 34 `demo-pixel` `.txt` reports have no `_1original.png` reference
-image. For those shots the harness writes a `Missing reference image` report and
-returns without comparing, so their match percentage is not checked at all. They
-are therefore unverified: only the 10 shots that carry a reference and a recorded
-baseline in `expected-diff.json` are actually regression-checked. A missing
-reference is a factual inventory observation; it is not a defect to fix by
-manufacturing a golden.
+Affects Requirement `BEM co-located test structure` and `Component test layout`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
 
-### Resolved: TextTestVisual now uses Roborazzi
+### Unverified: visual-regression-roborazzi-visual-capture-under-robolectric
 
-`Text.test/TextTestVisual.java` previously rendered to a `Bitmap`/`Canvas` and wrote
-PNGs via `FileOutputStream` directly into the source tree, bypassing the Roborazzi
-pipeline. It has been rewritten to use `captureRoboImage` under
-`@GraphicsMode(NATIVE)` with the `w1920dp-h720dp-land-mdpi` qualifiers, matching the
-standard visual-test convention. No visual test class writes PNGs via
-`FileOutputStream` anymore.
+Affects Requirement `Roborazzi visual capture under Robolectric` and `Visual test captures all theme variants`, `Theme is an explicit non-rendering exemption`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: visual-regression-demo-pixel-compares-against-real-vehicle-hardware
+
+Affects Requirement `demo-pixel compares against real vehicle hardware` and `Regression-only pass rule`, `Convenience verification accepts stable sub-95 result`, `Convenience verification rejects recorded regression`, `Original reference images are immutable`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

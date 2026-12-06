@@ -5,6 +5,7 @@ optional collapsible title-checkbox and an optional info `(i)` icon that opens a
 Follows `component-contract` and implements `IThemable`/`ILocalizable` as a container.
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Section` (`section/Section.java`) SHALL expose title `setTitle(Map)`/`getTitle()`/
@@ -27,7 +28,8 @@ content and the title-checkbox inherit current non-null state once without value
   operations remain supported; `getChildren()` derives the ordered content children from
   direct children and excludes the title-checkbox service view.
 
-# Gate: ./gradlew testUnit --tests "*SectionTest*"
+# Unverified: section-public-java-api
+
 
 ### Requirement: Title checkbox collapses the section
 
@@ -69,7 +71,8 @@ atomically own the final visibility and height.
   Section is released
 - **THEN** only the latest non-null callback fires and no released callback is retained
 
-# Gate: ./gradlew testUnit --tests "*SectionTest*"
+# Unverified: section-title-checkbox-collapses-the-section
+
 
 ### Requirement: Info popup with single or multiple blocks
 
@@ -114,7 +117,8 @@ remove old visible block text and dismiss it.
 - **WHEN** a popup-block list contains null or a PopupBlock is constructed with null text
 - **THEN** `IllegalArgumentException` is thrown and existing popup content is unchanged
 
-# Gate: ./gradlew testUnit --tests "*SectionTest*"
+# Unverified: section-info-popup-with-single-or-multiple-blocks
+
 
 ### Requirement: Canvas header rendering and expand animation
 
@@ -129,7 +133,8 @@ animate via `ValueAnimator` over the Section's documented duration (200ms), per
 - **THEN** the gradient fill is clipped to rounded top corners and square bottom corners,
   with no border stroke
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: section-canvas-header-rendering-and-expand-animation
+
 
 ### Requirement: Builder API
 
@@ -151,4 +156,27 @@ return a configured `Section`.
 - **WHEN** `infoText(Map)` is followed by `infoBlock(title, text)`, or the reverse order
 - **THEN** the later source replaces the earlier source; consecutive `infoBlock` calls append
 
-# Gate: ./gradlew testUnit --tests "*SectionTest*"
+# Unverified: section-builder-api
+
+
+## Unverified
+
+### Unverified: section-public-java-api
+
+Affects Requirement `Public Java API` and `Typed add methods apply default spacing`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: section-title-checkbox-collapses-the-section
+
+Affects Requirement `Title checkbox collapses the section` and `Unchecking collapses the body`, `Rapid reversal and lifecycle cleanup preserve the latest state`, `Intentional GONE content stays absent`, `Compose callback follows lifecycle`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: section-info-popup-with-single-or-multiple-blocks
+
+Affects Requirement `Info popup with single or multiple blocks` and `Compose info priority`, `Compose info source follows nullable updates`, `Multiple info blocks render with titles`, `Visible popup follows public Section setters`, `Invalid popup blocks are rejected atomically`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: section-canvas-header-rendering-and-expand-animation
+
+Affects Requirement `Canvas header rendering and expand animation` and `Header has top-only rounded corners`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: section-builder-api
+
+Affects Requirement `Builder API` and `Builder composes a collapsible section with info`, `Last builder info-source call wins`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

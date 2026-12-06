@@ -3,6 +3,7 @@ Specify the release-only build scheme, the locked toolchain versions, and the
 Gradle gate tasks that every change must keep green.
 
 ## Requirements
+
 ### Requirement: Release-only build scheme
 
 The project SHALL disable the `debug` variant entirely via
@@ -21,6 +22,9 @@ demand with `-Pdebuggable=true`.
 - **WHEN** `./gradlew :demo-java:installRelease -Pdebuggable=true` runs
 - **THEN** the release APK has `isDebuggable = true`
 
+# Unverified: build-gates-release-only-build-scheme
+
+
 ### Requirement: Locked toolchain versions
 
 The build SHALL use JDK 17 at Gradle runtime and target Java 11 source and
@@ -36,6 +40,9 @@ not be inferred from the vehicle Android API level alone.
 - **THEN** the Gradle runtime is JDK 17, the Java source/bytecode target is 11,
   AGP is 8.2.2, Gradle is 8.9, Kotlin is 2.0.21, minSdk/targetSdk are 28, and
   compileSdk is 34
+
+# Unverified: build-gates-locked-toolchain-versions
+
 
 ### Requirement: Gradle gate tasks
 
@@ -79,6 +86,9 @@ Every change SHALL keep `./gradlew build` green.
   not wired into any gate task and has no config file, so it does not gate the
   build.
 
+# Unverified: build-gates-gradle-gate-tasks
+
+
 ### Requirement: TTF fonts excluded from Java resources / classes.jar
 
 The build SHALL keep `.ttf` files out of `classes.jar` (the Java resources
@@ -86,7 +96,7 @@ classpath) via the `packaging.resources.excludes += "**/*.ttf"` rule in
 `build.gradle.kts`. TTFs are loaded ONLY via `AssetManager`
 (`Font.java` uses `Typeface.createFromAsset`) and are packaged as `assets/`
 plus any `res/font/` resource fonts; no code path uses
-`getResourceAsStream` for TTFs (verified: only PNGs are classpath-loaded, by
+`getResourceAsStream` for TTFs (only PNGs are classpath-loaded, by
 Tabs/Popup/Section/Radio/Screen/Select). The exclude removes the
 byte-identical duplicate copies that co-locating TTFs under `src/main/java`
 would otherwise inject into `classes.jar`. The `getSemiBold(Context)` font is
@@ -100,6 +110,9 @@ the `checkPackaging` task below.
 - **THEN** it contains zero `.ttf` entries (TTFs are reachable only as
   `assets/` and `res/font/` entries, loaded via `AssetManager`/resource font
   mechanism)
+
+# Unverified: build-gates-ttf-fonts-excluded-from-java-resources-classes-jar
+
 
 ### Requirement: AAR content gate task
 
@@ -123,6 +136,9 @@ action; no `Project`/script-object references).
 - **THEN** `checkPackaging` throws a `GradleException` naming the offending
   entries and the build fails (the regression the exclude rule prevents)
 
+# Unverified: build-gates-aar-content-gate-task
+
+
 ### Requirement: No unreferenced resource fonts
 
 The project SHALL NOT ship Android resource fonts (`res/font/*.ttf`,
@@ -143,4 +159,31 @@ them. Reintroducing a `res/font/` font requires an active reference.
   usage (or `R.font.*`) in a layout, theme, style, or demo; otherwise it is a
   dead asset that must be removed
 
-# Gate: ./gradlew build
+# Unverified: build-gates-no-unreferenced-resource-fonts
+
+
+## Unverified
+
+### Unverified: build-gates-release-only-build-scheme
+
+Affects Requirement `Release-only build scheme` and `A normal build`, `A debuggable release APK`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: build-gates-locked-toolchain-versions
+
+Affects Requirement `Locked toolchain versions` and `Toolchain pins are inspected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: build-gates-gradle-gate-tasks
+
+Affects Requirement `Gradle gate tasks` and `A contributing change runs the build`, `Targeted unit tests for a component`, `Visual and language gates are selected`, `Java formatting is checked`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: build-gates-ttf-fonts-excluded-from-java-resources-classes-jar
+
+Affects Requirement `TTF fonts excluded from Java resources / classes.jar` and `classes.jar is inspected in the release AAR`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: build-gates-aar-content-gate-task
+
+Affects Requirement `AAR content gate task` and `A clean release AAR passes the gate`, `A TTF regression fails the gate`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: build-gates-no-unreferenced-resource-fonts
+
+Affects Requirement `No unreferenced resource fonts` and `A resource font is added`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

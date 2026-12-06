@@ -5,6 +5,7 @@ and cancel buttons) and hands it to `Popup`. Follows `component-contract` (Java 
 Kotlin Compose wrapper, self-contained, pixels) and integrates with `theming` via
 `setTheme`.
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Dialog` (`dialog/Dialog.java`) SHALL expose `setTheme(Theme)`/`getCurrentTheme()` (throwing
@@ -22,7 +23,8 @@ All methods SHALL be called on the UI thread.
 - **WHEN** `setTitle(null)` or `setMessage(null)` is called
 - **THEN** it is treated as empty (no title/message shown)
 
-# Gate: ./gradlew testUnit --tests "*DialogTest*"
+# Unverified: dialog-public-java-api
+
 
 ### Requirement: Button text validation
 
@@ -36,7 +38,8 @@ and cancel SHALL default to `ButtonStyle.SECONDARY`, overridable via the `setCon
 - **WHEN** `setConfirmButton("   ", () -> {})` is called
 - **THEN** `Dialog` throws `IllegalArgumentException`
 
-# Gate: ./gradlew testUnit --tests "*DialogTest*"
+# Unverified: dialog-button-text-validation
+
 
 ### Requirement: Setters update open content and invalidate closed content
 
@@ -52,7 +55,8 @@ explicit rebuild.
 - **WHEN** `setTitle("Step 2")` runs while the Dialog is visible
 - **THEN** that same visible Popup shows "Step 2" immediately
 
-# Gate: ./gradlew testUnit --tests "*DialogTest*"
+# Unverified: dialog-setters-update-open-content-and-invalidate-closed-content
+
 
 ### Requirement: Uses Popup as the overlay container
 
@@ -67,7 +71,8 @@ dismiss behavior follow the `popup` contract.
 - **THEN** the scrim, rounded panel, and scale+fade enter animation come from the underlying
   `Popup` instance, not from Dialog
 
-# Gate: ./gradlew testUnit --tests "*DialogTest*"
+# Unverified: dialog-uses-popup-as-the-overlay-container
+
 
 ### Requirement: Compose wrapper manages lifecycle
 
@@ -102,7 +107,8 @@ imperative interop; Compose properties remain authoritative on later updates.
 - **AND** swapping the callback after creation is not retroactive
 - **AND** disposal dismisses immediately and releases callback references
 
-# Gate: ./gradlew testUnit --tests "*DialogTest*"
+# Unverified: dialog-compose-wrapper-manages-lifecycle
+
 
 ### Requirement: Java Builder API
 
@@ -121,7 +127,8 @@ null immediately.
   `builder.confirmButton(null, run)`, or `builder.confirmButtonStyle(null)` is called
 - **THEN** it throws before returning a Builder / before continuing configuration
 
-# Gate: ./gradlew testUnit --tests "*DialogBuilderTest*"
+# Unverified: dialog-java-builder-api
+
 
 ### Requirement: Builder defaults preserve native behavior and buttons are absent until set
 
@@ -141,7 +148,8 @@ absent until set.
 - **WHEN** a button is configured without an explicit style
 - **THEN** confirm resolves to `PRIMARY` and cancel resolves to `SECONDARY`
 
-# Gate: ./gradlew testUnit --tests "*DialogBuilderTest*"
+# Unverified: dialog-builder-defaults-preserve-native-behavior-and-buttons-are-absent-until-set
+
 
 ### Requirement: Builder builds distinct Dialogs without showing
 
@@ -162,4 +170,39 @@ Dialog remain compatible with Builder-configured Dialogs.
 - **THEN** two distinct Dialog instances are returned and neither shares mutable button state
   with the other
 
-# Gate: ./gradlew testUnit --tests "*DialogBuilderTest*"
+# Unverified: dialog-builder-builds-distinct-dialogs-without-showing
+
+
+## Unverified
+
+### Unverified: dialog-public-java-api
+
+Affects Requirement `Public Java API` and `Null theme rejected; null title/message tolerated`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: dialog-button-text-validation
+
+Affects Requirement `Button text validation` and `Whitespace button text rejected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: dialog-setters-update-open-content-and-invalidate-closed-content
+
+Affects Requirement `Setters update open content and invalidate closed content` and `Updated title appears while open`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: dialog-uses-popup-as-the-overlay-container
+
+Affects Requirement `Uses Popup as the overlay container` and `Dialog delegates overlay to Popup`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: dialog-compose-wrapper-manages-lifecycle
+
+Affects Requirement `Compose wrapper manages lifecycle` and `Compose enter/exit drives show/dismiss`, `onDialogCreated fires once before the library-owned show`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: dialog-java-builder-api
+
+Affects Requirement `Java Builder API` and `Required arguments reject null immediately`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: dialog-builder-defaults-preserve-native-behavior-and-buttons-are-absent-until-set
+
+Affects Requirement `Builder defaults preserve native behavior and buttons are absent until set` and `Buttons absent until configured`, `Native style defaults`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: dialog-builder-builds-distinct-dialogs-without-showing
+
+Affects Requirement `Builder builds distinct Dialogs without showing` and `build does not show`, `Multiple independent builds`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

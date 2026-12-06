@@ -4,6 +4,7 @@ scrim, a rounded content panel, and a scale + fade enter/exit animation. `Popup`
 underlying infrastructure aggregated by `Dialog` and `Select`; it has no Compose wrapper.
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Popup` (`popup/Popup.java`) SHALL extend `android.app.Dialog` and expose
@@ -23,7 +24,8 @@ the rounded panel, `setDismissOnTouchOutside(boolean)`,
 - **WHEN** zero or a value less than -1 is supplied
 - **THEN** `IllegalArgumentException` is thrown
 
-# Gate: ./gradlew testUnit --tests "*PopupTest*"
+# Unverified: popup-public-java-api
+
 
 ### Requirement: Asymmetric scale + fade animation
 
@@ -37,7 +39,8 @@ of it applies to exit. Consumers SHOULD call
 - **WHEN** `show()` is called
 - **THEN** the panel scales from 0.8 to 1.0 and fades in over 300ms
 
-# Manual check: ./gradlew :demo-pixel:test
+# Unverified: popup-asymmetric-scale-fade-animation
+
 
 ### Requirement: Dimensions
 
@@ -49,7 +52,8 @@ corner radius `20px`, padding `0px`, animation duration `300ms`, scale range `0.
 - **WHEN** a Popup is shown with arbitrary content
 - **THEN** the content panel is `1300px` wide with `20px` rounded corners
 
-# Gate: ./gradlew testUnit --tests "*PopupTest*"
+# Unverified: popup-dimensions
+
 
 ### Requirement: Lifecycle auto-dismiss
 
@@ -65,7 +69,8 @@ unowned session without automatic lifecycle dismissal.
 - **WHEN** the owning Activity is destroyed while a Popup is showing
 - **THEN** the Popup is dismissed automatically and its LifecycleObserver is removed
 
-# Gate: ./gradlew testUnit --tests "*PopupTest*"
+# Unverified: popup-lifecycle-auto-dismiss
+
 
 ### Requirement: Unambiguous one-shot dismiss action
 
@@ -80,7 +85,8 @@ most once for one shown session.
 - **WHEN** a shown Popup receives two dismissal requests
 - **THEN** its dismiss action runs exactly once
 
-# Gate: ./gradlew testUnit --tests "*PopupTest*"
+# Unverified: popup-unambiguous-one-shot-dismiss-action
+
 
 ### Requirement: No Compose wrapper
 
@@ -94,4 +100,31 @@ consumed by `Dialog` and `Select`, which provide their own Compose stories. (Per
 - **THEN** there is no `@Composable` `Popup(...)` function; Compose consumers reach `Popup`
   only through the `Dialog` and `Select` wrappers
 
-# Gate: ./gradlew testUnit --tests "*PopupTest*"
+# Unverified: popup-no-compose-wrapper
+
+
+## Unverified
+
+### Unverified: popup-public-java-api
+
+Affects Requirement `Public Java API` and `Animation duration default and override`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: popup-asymmetric-scale-fade-animation
+
+Affects Requirement `Asymmetric scale + fade animation` and `Enter animation scales up`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: popup-dimensions
+
+Affects Requirement `Dimensions` and `Panel width is fixed`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: popup-lifecycle-auto-dismiss
+
+Affects Requirement `Lifecycle auto-dismiss` and `Activity destruction dismisses the popup`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: popup-unambiguous-one-shot-dismiss-action
+
+Affects Requirement `Unambiguous one-shot dismiss action` and `Repeated dismissal is inert`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: popup-no-compose-wrapper
+
+Affects Requirement `No Compose wrapper` and `No @Composable Popup wrapper exists`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

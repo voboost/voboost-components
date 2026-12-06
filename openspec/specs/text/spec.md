@@ -5,6 +5,7 @@ drawing) and applies size/weight/color from a `TextRole` x `Theme` matrix. Follo
 self-contained, pixels) and implements `IThemable` and `ILocalizable` as a leaf.
 
 ## Requirements
+
 ### Requirement: Public Java API
 
 `Text` (`text/Text.java`) SHALL extend `android.widget.TextView` and expose its OWN
@@ -19,7 +20,8 @@ self-contained, pixels) and implements `IThemable` and `ILocalizable` as a leaf.
 - **WHEN** `setTheme(null)` or `setRole(null)` is called
 - **THEN** `Text` throws `IllegalArgumentException`
 
-# Gate: ./gradlew testUnit --tests "*TextTest*"
+# Unverified: text-public-java-api
+
 
 ### Requirement: TextRole determines size, weight, and color
 
@@ -35,7 +37,8 @@ determine both appearance (size + weight) and color, with colors per role x them
 - **THEN** TITLE uses the 32px size and a bold typeface, CONTROL uses 24px and a regular
   typeface
 
-# Gate: ./gradlew testUnit --tests "*TextTest*"
+# Unverified: text-textrole-determines-size-weight-and-color
+
 
 ### Requirement: TextData validates its arguments
 
@@ -54,7 +57,8 @@ non-null captured value, then `""`; it SHALL NOT render `value` as fallback.
 - **WHEN** a Java caller constructs TextData with a label map containing a null value
 - **THEN** construction throws `IllegalArgumentException` instead of exposing null as Kotlin text
 
-# Gate: ./gradlew testUnit --tests "*TextTest*"
+# Unverified: text-textdata-validates-its-arguments
+
 
 ### Requirement: Localized and plain modes are explicit and non-stale
 
@@ -71,7 +75,8 @@ text unchanged until the localized setter is called again. An exact empty string
 - **WHEN** null or an empty localized map follows any prior content
 - **THEN** rendered text becomes `""`
 
-# Gate: ./gradlew testUnit --tests "*TextTest*"
+# Unverified: text-localized-and-plain-modes-are-explicit-and-non-stale
+
 
 ### Requirement: Native rendering, no custom Canvas
 
@@ -85,7 +90,8 @@ extend `TextView`).
 - **WHEN** `Text.java` source is inspected
 - **THEN** it does not override `onDraw` or allocate a `Canvas`/`Paint` for text rendering
 
-# Gate: ./gradlew testUnit --tests "*TextTest*"
+# Unverified: text-native-rendering-no-custom-canvas
+
 
 ### Requirement: Compose wrapper
 
@@ -103,4 +109,31 @@ setters inside an `AndroidView`. The wrapper SHALL NOT contain rendering logic.
 - **THEN** the `TextData` overload resolves the localized text and applies the `TITLE` role, and
   neither overload performs rendering itself
 
-# Gate: ./gradlew testUnit --tests "*TextTest*"
+# Unverified: text-compose-wrapper
+
+
+## Unverified
+
+### Unverified: text-public-java-api
+
+Affects Requirement `Public Java API` and `Null theme or role rejected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: text-textrole-determines-size-weight-and-color
+
+Affects Requirement `TextRole determines size, weight, and color` and `TITLE is larger and bolder than CONTROL`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: text-textdata-validates-its-arguments
+
+Affects Requirement `TextData validates its arguments` and `Blank value rejected`, `Java null label value rejected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: text-localized-and-plain-modes-are-explicit-and-non-stale
+
+Affects Requirement `Localized and plain modes are explicit and non-stale` and `Missing language and null input never retain stale text`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: text-native-rendering-no-custom-canvas
+
+Affects Requirement `Native rendering, no custom Canvas` and `No custom Canvas drawing`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: text-compose-wrapper
+
+Affects Requirement `Compose wrapper` and `Two Compose overloads wire into the Java core`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.

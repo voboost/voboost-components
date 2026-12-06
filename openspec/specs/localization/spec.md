@@ -3,6 +3,7 @@ Specify the shared `Language` enum, the `ILocalizable` propagation contract, the
 per-call `Map`-based localization model, and the `I18nUtils` helper.
 
 ## Requirements
+
 ### Requirement: Language enum fixed to EN and RU
 
 The library SHALL expose a single `Language` enum (`i18n/Language.java`) with
@@ -21,7 +22,8 @@ via `getCode()`. `fromCode` SHALL parse case-insensitively and default to `EN`.
 - **THEN** matching is case-insensitive (`"EN"`, `"Ru"`, `"en"` all resolve), and
   any null/empty/unknown value returns `EN`
 
-# Gate: ./gradlew testUnit --tests "*LanguageTest*"
+# Unverified: localization-language-enum-fixed-to-en-and-ru
+
 
 ### Requirement: ILocalizable propagation contract
 
@@ -54,7 +56,8 @@ wrappers stop Panel/Section traversal.
 - **WHEN** `getCurrentLanguage()` is called on a component before `setLanguage`
 - **THEN** it returns null (the backing field defaults to null)
 
-# Gate: ./gradlew testUnit --tests "*LanguageTest*" "*ILocalizableTest*"
+# Unverified: localization-ilocalizable-propagation-contract
+
 
 ### Requirement: Per-call Map localization, no shared bundle
 
@@ -101,7 +104,8 @@ contracts outside this plan may retain their own identifier fallback.
 - **THEN** it returns the exact value, first non-null stable fallback, or `defaultValue`
 - **AND** null/empty map or null language returns `defaultValue`
 
-# Gate: ./gradlew testUnit --tests "*LanguageTest*" "*I18nUtilsTest*"
+# Unverified: localization-per-call-map-localization-no-shared-bundle
+
 
 ### Requirement: I18nUtils is a non-instantiable utility
 
@@ -113,4 +117,23 @@ contracts outside this plan may retain their own identifier fallback.
 - **WHEN** reflection or a subclass tries to instantiate `I18nUtils`
 - **THEN** the private constructor throws `AssertionError`
 
-# Gate: ./gradlew testUnit --tests "*I18nUtilsTest*"
+# Unverified: localization-i18nutils-is-a-non-instantiable-utility
+
+
+## Unverified
+
+### Unverified: localization-language-enum-fixed-to-en-and-ru
+
+Affects Requirement `Language enum fixed to EN and RU` and `Language enum value count`, `Case-insensitive parse with EN fallback`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: localization-ilocalizable-propagation-contract
+
+Affects Requirement `ILocalizable propagation contract` and `Container propagates to all ILocalizable children`, `Null language is rejected by implementers`, `getCurrentLanguage returns null before setLanguage`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: localization-per-call-map-localization-no-shared-bundle
+
+Affects Requirement `Per-call Map localization, no shared bundle` and `Setter snapshots its mutable input`, `Option model preserves fallback order`, `Null entries do not stop fallback`, `Label resolved for the active language`, `Fallback when the active language is absent`, `I18nUtils.getLocalizedString resolves with a default`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: localization-i18nutils-is-a-non-instantiable-utility
+
+Affects Requirement `I18nUtils is a non-instantiable utility` and `Attempt to instantiate I18nUtils`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.

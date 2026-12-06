@@ -5,6 +5,7 @@ pixel-only sizing, and the automotive-specific exclusions (no state persistence,
 accessibility).
 
 ## Requirements
+
 ### Requirement: Java core + Kotlin factory + Compose wrapper three-layer architecture
 
 Every interactive component SHALL be exposed through a three-layer architecture over a
@@ -47,6 +48,9 @@ wrapper in `Component.compose.kt`.
   `section.addButton(theme, language, text, style) { onClick { ... } }`; the factory function
   invokes the Java Builder internally and returns the added component
 
+# Unverified: component-contract-java-core-kotlin-factory-compose-wrapper-three-layer-architecture
+
+
 ### Requirement: Compose callbacks follow recomposition
 
 An `AndroidView`-based Kotlin wrapper SHALL invoke the current callback supplied
@@ -88,7 +92,8 @@ reinstalled when the callback becomes non-null again, so an
 - **THEN** it dismisses or hides the native object, cancels delayed work and animations,
   removes lifecycle observers, and releases outward callback references
 
-# Gate: ./gradlew testUnit --tests "*ComposeCallbackLifecycleTestUnit"
+# Unverified: component-contract-compose-callbacks-follow-recomposition
+
 
 ### Requirement: Compose nullable props are controlled values
 
@@ -124,7 +129,8 @@ fallback rather than writing zeros.
   its state through recomposition are inspected with the same props
 - **THEN** their observable native state is equal
 
-# Gate: ./gradlew testUnit --tests "*ComposeNullableStateTestUnit"
+# Unverified: component-contract-compose-nullable-props-are-controlled-values
+
 
 ### Requirement: Self-contained components
 
@@ -147,6 +153,9 @@ and `ILocalizable` interfaces, the `Font` utility, and the `I18nUtils` helper.
 - **THEN** the text comes from the `Map` the caller passed to its setter, not from
   a shared resource bundle or properties file
 
+# Unverified: component-contract-self-contained-components
+
+
 ### Requirement: Pixels, not dp
 
 All sizes (dimensions, paddings, font sizes, offsets, animation distances) SHALL be
@@ -167,6 +176,9 @@ production code. Hex colors SHALL be lowercase.
 - **WHEN** a `#rrggbb` / `#aarrggbb` literal appears in a `*Theme` scheme or doc
 - **THEN** the letters are lowercase (e.g. `#4099f3`, not `#4099F3`)
 
+# Unverified: component-contract-pixels-not-dp
+
+
 ### Requirement: No state persistence across configuration changes
 
 Components SHALL NOT implement `onSaveInstanceState` / `onRestoreInstanceState`.
@@ -177,6 +189,9 @@ host app, or Compose state) is responsible for restoring selection/checked state
 
 - **WHEN** any component `.java` source is inspected
 - **THEN** it does not override `onSaveInstanceState` or `onRestoreInstanceState`
+
+# Unverified: component-contract-no-state-persistence-across-configuration-changes
+
 
 ### Requirement: No accessibility APIs
 
@@ -190,17 +205,35 @@ has no screen reader.
 - **THEN** it does not call `setContentDescription`, `announceForAccessibility`,
   or `onInitializeAccessibilityNodeInfo`
 
-# Gate: `./gradlew build` (release-only) MUST compile and pass; the absence of
-# onSaveInstanceState/onRestoreInstanceState and accessibility calls is enforced
-# by the visual+unit test suite and manual review — there is no dedicated lint
-# gate for these exclusions, so they are tracked under `## Unverified` below.
+# Unverified: component-contract-no-accessibility-apis
+
 
 ## Unverified
 
-### Unverified: no automated gate for the persistence/accessibility exclusions
+### Unverified: component-contract-java-core-kotlin-factory-compose-wrapper-three-layer-architecture
 
-The "no state persistence" and "no accessibility APIs" requirements are enforced
-by code-review convention, not by an automated check. A future change could add a
-lint rule (e.g. a custom check that fails the build on
-`onSaveInstanceState`/`setContentDescription` calls in `src/main/java`) and move
-these out of `## Unverified`. Until then, regressions are caught only by review.
+Affects Requirement `Java core + Kotlin factory + Compose wrapper three-layer architecture` and `Component rendered in a Compose project`, `Component used from Java`, `Component used from Kotlin (non-Compose)`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: component-contract-compose-callbacks-follow-recomposition
+
+Affects Requirement `Compose callbacks follow recomposition` and `Callback replacement retains the native View`, `Nullable callback is removed`, `Optional callback restored after null`, `Overlay wrapper leaves composition`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: component-contract-compose-nullable-props-are-controlled-values
+
+Affects Requirement `Compose nullable props are controlled values` and `Non-null followed by null clears native state`, `Creation lifecycle callbacks are not replayed`, `Factory and recomposition reach the same final state`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: component-contract-self-contained-components
+
+Affects Requirement `Self-contained components` and `Component rendered without a global theme registry`, `Component rendered without a global string table`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: component-contract-pixels-not-dp
+
+Affects Requirement `Pixels, not dp` and `A dimension constant is inspected`, `A hex color literal is inspected`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
+
+### Unverified: component-contract-no-state-persistence-across-configuration-changes
+
+Affects Requirement `No state persistence across configuration changes` and `Component source is inspected for state persistence`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that drives every listed branch through the public API and asserts the complete observable result.
+
+### Unverified: component-contract-no-accessibility-apis
+
+Affects Requirement `No accessibility APIs` and `Component source is inspected for accessibility calls`. The complete scenario outcomes are not directly established by one audited, independently selectable named test. Existing broad Gradle filters, suite membership, source inspection, visual captures without the required comparison evidence, and similarly named tests do not establish this full mapping. Closing the gap requires a dedicated named executable test that asserts every listed branch and, where the contract crosses the rendering boundary, the corresponding reviewed hardware reference and generated comparison report.
