@@ -24,7 +24,7 @@ demand with `-Pdebuggable=true`.
 ### Requirement: Locked toolchain versions
 
 The build SHALL use JDK 17 at Gradle runtime and target Java 11 source and
-bytecode. It SHALL pin AGP 8.2.2, Gradle 8.2, Kotlin and the Compose compiler
+bytecode. It SHALL pin AGP 8.2.2, Gradle 8.9, Kotlin and the Compose compiler
 plugin 2.0.21, minSdk/targetSdk 28, and compileSdk 34. Changing any runtime,
 plugin, SDK, or bytecode-target version SHALL require the full build, unit,
 lint, visual, and vehicle-runtime compatibility matrix; compatibility SHALL
@@ -34,7 +34,7 @@ not be inferred from the vehicle Android API level alone.
 
 - **WHEN** `build.gradle.kts` / `gradle/libs.versions.toml` is inspected
 - **THEN** the Gradle runtime is JDK 17, the Java source/bytecode target is 11,
-  AGP is 8.2.2, Gradle is 8.2, Kotlin is 2.0.21, minSdk/targetSdk are 28, and
+  AGP is 8.2.2, Gradle is 8.9, Kotlin is 2.0.21, minSdk/targetSdk are 28, and
   compileSdk is 34
 
 ### Requirement: Gradle gate tasks
