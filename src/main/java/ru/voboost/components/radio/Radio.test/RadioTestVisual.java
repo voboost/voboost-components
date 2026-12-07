@@ -1,6 +1,7 @@
 package ru.voboost.components.radio;
 
 import static com.github.takahirom.roborazzi.RoborazziKt.captureRoboImage;
+import static org.junit.Assert.assertEquals;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -53,7 +54,18 @@ public class RadioTestVisual {
         controller.create().start().resume();
         activity = controller.get();
         context = activity;
+        // The capture viewport is a padded container around the control. During the selection
+        // animation the pill overshoots the control bounds, so the control is captured inside
+        // this container rather than on its own; clipping is disabled because the overshoot
+        // must stay visible and the container bounds alone limit the frame.
         container = new FrameLayout(context);
+        container.setClipChildren(false);
+        container.setClipToPadding(false);
+        container.setPadding(
+                RadioTextDimensions.CONTAINER_PADDING_LEFT_PX,
+                0,
+                RadioTextDimensions.CONTAINER_PADDING_RIGHT_PX,
+                RadioTextDimensions.CONTAINER_PADDING_BOTTOM_PX);
         activity.setContentView(container);
     }
 
@@ -192,265 +204,299 @@ public class RadioTestVisual {
 
         radio.layout(0, 0, measuredWidth, measuredHeight);
 
-        // Add to container (attached to Activity) for Roborazzi screenshot capture
+        // Add to the padded viewport container (attached to Activity) for Roborazzi screenshot
+        // capture. The capture draws the container as laid out here, so the viewport geometry
+        // must be final before capturing.
         container.removeAllViews();
         container.addView(radio);
+        layoutViewport(radio);
 
         return radio;
+    }
+
+    /**
+     * Lays out the padded viewport around the measured control. The capture draws the container
+     * as is, so this is what places the control inside its padding; it also verifies that the
+     * viewport is exactly the control plus the container padding.
+     */
+    private void layoutViewport(Radio radio) {
+        container.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(
+                        0, android.view.View.MeasureSpec.UNSPECIFIED),
+                android.view.View.MeasureSpec.makeMeasureSpec(
+                        0, android.view.View.MeasureSpec.UNSPECIFIED));
+        assertEquals(
+                "Viewport width must be the control width plus the horizontal container padding",
+                radio.getMeasuredWidth() + container.getPaddingLeft() + container.getPaddingRight(),
+                container.getMeasuredWidth());
+        assertEquals(
+                "Viewport height must be the control height plus the bottom container padding",
+                radio.getMeasuredHeight() + container.getPaddingBottom(),
+                container.getMeasuredHeight());
+        container.layout(0, 0, container.getMeasuredWidth(), container.getMeasuredHeight());
+    }
+
+    /** Captures the padded viewport around the radio instead of the control itself. */
+    private void captureRadio(Radio radio) {
+        captureRoboImage(viewportOf(radio), getScreenshotPath(), new RoborazziOptions());
+    }
+
+    private static ViewGroup viewportOf(Radio radio) {
+        return (ViewGroup) radio.getParent();
     }
 
     // Test 1: Yes/No with all themes - Yes selected
     @Test
     public void radio_yes_no_yes_free_light() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.FREE_LIGHT, "yes");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_yes_no_yes_free_dark() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.FREE_DARK, "yes");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_yes_no_yes_dreamer_light() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.DREAMER_LIGHT, "yes");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_yes_no_yes_dreamer_dark() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.DREAMER_DARK, "yes");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 1: Yes/No with all themes - No selected
     @Test
     public void radio_yes_no_no_free_light() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.FREE_LIGHT, "no");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_yes_no_no_free_dark() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.FREE_DARK, "no");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_yes_no_no_dreamer_light() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.DREAMER_LIGHT, "no");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_yes_no_no_dreamer_dark() {
         Radio radio = createRadio(getYesNoButtons(), Language.EN, Theme.DREAMER_DARK, "no");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 2: Climate control - English - First option (1)
     @Test
     public void radio_climate_en_1_free_light() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.FREE_LIGHT, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_1_free_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.FREE_DARK, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_1_dreamer_light() {
         Radio radio =
                 createRadio(getClimateButtons(), Language.EN, Theme.DREAMER_LIGHT, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_1_dreamer_dark() {
         Radio radio =
                 createRadio(getClimateButtons(), Language.EN, Theme.DREAMER_DARK, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 2: Climate control - English - Second option (2)
     @Test
     public void radio_climate_en_2_free_light() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.FREE_LIGHT, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_2_free_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.FREE_DARK, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_2_dreamer_light() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.DREAMER_LIGHT, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_2_dreamer_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.DREAMER_DARK, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 2: Climate control - English - Third option (3)
     @Test
     public void radio_climate_en_3_free_light() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.FREE_LIGHT, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_3_free_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.FREE_DARK, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_3_dreamer_light() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.DREAMER_LIGHT, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_en_3_dreamer_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.EN, Theme.DREAMER_DARK, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 2: Climate control - Russian - First option (1)
     @Test
     public void radio_climate_ru_1_free_light() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.FREE_LIGHT, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_1_free_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.FREE_DARK, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_1_dreamer_light() {
         Radio radio =
                 createRadio(getClimateButtons(), Language.RU, Theme.DREAMER_LIGHT, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_1_dreamer_dark() {
         Radio radio =
                 createRadio(getClimateButtons(), Language.RU, Theme.DREAMER_DARK, "automatic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 2: Climate control - Russian - Second option (2)
     @Test
     public void radio_climate_ru_2_free_light() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.FREE_LIGHT, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_2_free_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.FREE_DARK, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_2_dreamer_light() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.DREAMER_LIGHT, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_2_dreamer_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.DREAMER_DARK, "magic");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 2: Climate control - Russian - Third option (3)
     @Test
     public void radio_climate_ru_3_free_light() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.FREE_LIGHT, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_3_free_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.FREE_DARK, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_3_dreamer_light() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.DREAMER_LIGHT, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_climate_ru_3_dreamer_dark() {
         Radio radio = createRadio(getClimateButtons(), Language.RU, Theme.DREAMER_DARK, "custom");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 3: Language selection in all four themes (English interface)
     @Test
     public void radio_languages_en_free_light() {
         Radio radio = createRadio(getLanguageButtonsEn(), Language.EN, Theme.FREE_LIGHT, "en");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_languages_en_free_dark() {
         Radio radio = createRadio(getLanguageButtonsEn(), Language.EN, Theme.FREE_DARK, "de");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_languages_en_dreamer_light() {
         Radio radio = createRadio(getLanguageButtonsEn(), Language.EN, Theme.DREAMER_LIGHT, "ru");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_languages_en_dreamer_dark() {
         Radio radio = createRadio(getLanguageButtonsEn(), Language.EN, Theme.DREAMER_DARK, "zh");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test 4: Language selection in all four themes (Russian interface)
     @Test
     public void radio_languages_ru_free_light() {
         Radio radio = createRadio(getLanguageButtonsRu(), Language.RU, Theme.FREE_LIGHT, "en");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_languages_ru_free_dark() {
         Radio radio = createRadio(getLanguageButtonsRu(), Language.RU, Theme.FREE_DARK, "de");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_languages_ru_dreamer_light() {
         Radio radio = createRadio(getLanguageButtonsRu(), Language.RU, Theme.DREAMER_LIGHT, "ru");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_languages_ru_dreamer_dark() {
         Radio radio = createRadio(getLanguageButtonsRu(), Language.RU, Theme.DREAMER_DARK, "zh");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Animation edge case tests - testing overshoot bounds and text color transitions
@@ -480,13 +526,13 @@ public class RadioTestVisual {
     public void radio_animation_bounds_short_to_long_free_light() {
         Radio radio =
                 createRadio(getAnimationTestButtons(), Language.EN, Theme.FREE_LIGHT, "short");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_bounds_long_to_short_free_light() {
         Radio radio = createRadio(getAnimationTestButtons(), Language.EN, Theme.FREE_LIGHT, "long");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test animation bounds in dreamer theme (horizontal gradient)
@@ -494,14 +540,14 @@ public class RadioTestVisual {
     public void radio_animation_bounds_short_to_long_dreamer_dark() {
         Radio radio =
                 createRadio(getAnimationTestButtons(), Language.EN, Theme.DREAMER_DARK, "short");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_bounds_long_to_short_dreamer_dark() {
         Radio radio =
                 createRadio(getAnimationTestButtons(), Language.EN, Theme.DREAMER_DARK, "long");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Test language switching with different text widths (potential jitter scenarios)
@@ -509,14 +555,14 @@ public class RadioTestVisual {
     public void radio_language_switch_width_change_en_to_ru() {
         Radio radio =
                 createRadio(getAnimationTestButtons(), Language.EN, Theme.FREE_LIGHT, "medium");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_language_switch_width_change_ru_to_en() {
         Radio radio =
                 createRadio(getAnimationTestButtons(), Language.RU, Theme.FREE_LIGHT, "medium");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // ANIMATION TESTS - Testing animation behavior with unique test data
@@ -546,26 +592,26 @@ public class RadioTestVisual {
     @Test
     public void radio_animation_transition_1_to_2_free_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_LIGHT, "second");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_1_to_2_free_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_DARK, "second");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_1_to_2_dreamer_light() {
         Radio radio =
                 createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_LIGHT, "second");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_1_to_2_dreamer_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_DARK, "second");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Animation Test 2: Maximum distance transitions (1->3) - Shows animation from first to last
@@ -573,25 +619,25 @@ public class RadioTestVisual {
     @Test
     public void radio_animation_transition_1_to_3_free_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_LIGHT, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_1_to_3_free_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_DARK, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_1_to_3_dreamer_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_LIGHT, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_1_to_3_dreamer_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_DARK, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Animation Test 3: Reverse maximum distance transitions (3->1) - Shows animation from last to
@@ -599,25 +645,25 @@ public class RadioTestVisual {
     @Test
     public void radio_animation_transition_3_to_1_free_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_LIGHT, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_3_to_1_free_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_DARK, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_3_to_1_dreamer_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_LIGHT, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_transition_3_to_1_dreamer_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_DARK, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Animation bounds tests - verify selection doesn't get clipped with overshoot animation
@@ -626,38 +672,38 @@ public class RadioTestVisual {
     @Test
     public void radio_animation_overshoot_first_element_free_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_LIGHT, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_overshoot_last_element_free_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.FREE_LIGHT, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_overshoot_first_element_dreamer_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_DARK, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_overshoot_last_element_dreamer_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.EN, Theme.DREAMER_DARK, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // Russian language animation tests - verify long text doesn't affect animation bounds
     @Test
     public void radio_animation_russian_transition_first_free_light() {
         Radio radio = createRadio(getAnimationButtons(), Language.RU, Theme.FREE_LIGHT, "first");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     @Test
     public void radio_animation_russian_transition_last_dreamer_dark() {
         Radio radio = createRadio(getAnimationButtons(), Language.RU, Theme.DREAMER_DARK, "third");
-        captureRoboImage(radio, getScreenshotPath(), new RoborazziOptions());
+        captureRadio(radio);
     }
 
     // ============================================================
@@ -690,7 +736,8 @@ public class RadioTestVisual {
         // Set initial value without animation
         radio.setSelectedValue(fromValue);
 
-        // Force layout to ensure proper positioning
+        // Force layout to ensure proper positioning: the viewport places the control inside
+        // its padding, so the control itself must not be laid out directly.
         int widthMeasureSpec =
                 android.view.View.MeasureSpec.makeMeasureSpec(
                         1920, android.view.View.MeasureSpec.AT_MOST);
@@ -698,7 +745,7 @@ public class RadioTestVisual {
                 android.view.View.MeasureSpec.makeMeasureSpec(
                         720, android.view.View.MeasureSpec.AT_MOST);
         radio.measure(widthMeasureSpec, heightMeasureSpec);
-        radio.layout(0, 0, radio.getMeasuredWidth(), radio.getMeasuredHeight());
+        layoutViewport(radio);
 
         // Use reflection to access animation fields and set progress
         try {
@@ -762,9 +809,9 @@ public class RadioTestVisual {
             throw new RuntimeException("Failed to set animation progress", e);
         }
 
-        // Capture screenshot using the captured test method name
+        // Capture screenshot of the padded viewport using the captured test method name
         String screenshotPath = SCREENSHOT_BASE_PATH + "/" + testMethodName + ".png";
-        captureRoboImage(radio, screenshotPath, new RoborazziOptions());
+        captureRoboImage(viewportOf(radio), screenshotPath, new RoborazziOptions());
     }
 
     /**

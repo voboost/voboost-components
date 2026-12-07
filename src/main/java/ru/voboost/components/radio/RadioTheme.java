@@ -154,8 +154,10 @@ class RadioTextColors {
  * Dimension constants for Radio container text elements.
  */
 class RadioTextDimensions {
-    /** Container left padding */
-    public static final int CONTAINER_PADDING_LEFT_PX = 2;
+    /** Container left padding — symmetric to the right one: keeps the reverse-transition overshoot (up to 25 px) inside the capture viewport */
+    public static final int CONTAINER_PADDING_LEFT_PX = 30;
+    /** Container right padding — keeps the selection overshoot (up to 26 px) inside the capture viewport */
+    public static final int CONTAINER_PADDING_RIGHT_PX = 30;
     /** Title text size in px — matches setting_text_size_32 */
     public static final float TITLE_TEXT_SIZE_PX = 32f;
     /** Description text size in px — matches setting_text_size_24 */
